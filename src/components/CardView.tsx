@@ -81,7 +81,8 @@ export interface CardViewProps {
 export default function CardView({ data: raw, photoUrl, rounded = true }: CardViewProps) {
   const d = normalizeCard(raw);
   const accent = d.accent || "#3b5bdb";
-  const nameSize = Math.max(32, 50 - Math.max(0, d.name.length - 13) * 2.2);
+  // Space for the name is about 340 px; uppercase Barlow Condensed 800 averages roughly 0.47 em per glyph.
+  const nameSize = Math.max(20, Math.min(50, 340 / (Math.max(1, d.name.length) * 0.47)));
   const badgeLetter = (d.subject.trim()[0] ?? "?").toUpperCase();
 
   const frame: CSSProperties = {
@@ -290,7 +291,7 @@ export default function CardView({ data: raw, photoUrl, rounded = true }: CardVi
           <Stat label="RÜCKZUG" value={d.retreat} />
         </div>
 
-        {/* quote */}
+        {/* quote: the flexible spacer keeps the footer at the bottom; the box only shows with a quote */}
         <div
           style={{
             flex: 1,
@@ -306,10 +307,10 @@ export default function CardView({ data: raw, photoUrl, rounded = true }: CardVi
             color: "#3d4556",
             overflow: "hidden",
             borderRadius: 10,
-            background: "rgba(29,36,51,0.05)",
+            background: d.quote ? "rgba(29,36,51,0.05)" : "transparent",
           }}
         >
-          {d.quote ? `„${d.quote}“` : ""}
+          {d.quote ? `\u201E${d.quote}\u201C` : ""}
         </div>
 
         {/* footer */}
