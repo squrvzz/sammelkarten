@@ -1,0 +1,108 @@
+import type { CardData, PackData, CalculatorSettings } from "./types";
+
+export const CARD_W = 630;
+export const CARD_H = 880;
+/** 10 px = 1 mm */
+export const PX_PER_MM = 10;
+
+export const PACK_W = 700;
+export const PACK_H = 1000;
+
+/** Photo window inside the card. The cropper uses the same aspect ratio. */
+export const PHOTO_W = 550;
+export const PHOTO_H = 300;
+
+export const DEFAULT_TOTAL = 30;
+
+export const emptyAttack = () => ({
+  name: "",
+  description: "",
+  damage: "",
+  cost: 1 as const,
+});
+
+export function defaultCard(number = 1, total = DEFAULT_TOTAL): CardData {
+  return {
+    name: "",
+    title: "BASIS-LEHRER",
+    geduld: 100,
+    subject: "",
+    room: "",
+    quote: "",
+    attacks: [emptyAttack(), emptyAttack()],
+    weakness: "",
+    resistance: "",
+    retreat: "",
+    cardNumber: formatCardNumber(number, total),
+    illustrator: "",
+    accent: "#3b5bdb",
+  };
+}
+
+export function defaultPack(): PackData {
+  return {
+    series: "Serie 1",
+    schoolName: "Meine Schule",
+    cardCount: 5,
+    tagline: "Lehrerkarten",
+    accent: "#3b5bdb",
+  };
+}
+
+export const DEFAULT_CALCULATOR: CalculatorSettings = {
+  students: 120,
+  packsPerStudent: 1,
+  cardsPerPack: 5,
+  cardsPerSheet: 9,
+  pricePerPack: 1.5,
+  sheetCost: 0.35,
+  tonerPerSheet: 0.12,
+  foilPerSheet: 0.2,
+  bagPerPack: 0.08,
+  oneTimeCosts: 25,
+};
+
+export function formatCardNumber(n: number, total: number): string {
+  const w = Math.max(3, String(total).length);
+  return `${String(n).padStart(w, "0")}/${String(total).padStart(w, "0")}`;
+}
+
+/** Parses "001/030" (or just "1") and returns the leading number, else null. */
+export function parseCardNumber(s: string): number | null {
+  const m = /^\s*(\d{1,3})\s*(?:\/\s*\d{1,3})?\s*$/.exec(s);
+  if (!m) return null;
+  const n = parseInt(m[1], 10);
+  return n >= 1 && n <= 999 ? n : null;
+}
+
+/** Fills in missing fields so old or partial rows never crash the renderer. */
+export function normalizeCard(d: Partial<CardData> | null | undefined): CardData {
+  const base = defaultCard();
+  const x = d ?? {};
+  const attacks = [0, 1].map((i) => ({
+    ...emptyAttack(),
+    ...(x.attacks?.[i] ?? {}),
+  })) as CardData["attacks"];
+  return { ...base, ...x, attacks };
+}
+
+export function clampCost(n: number): 1 | 2 | 3 {
+  return (n <= 1 ? 1 : n >= 3 ? 3 : 2) as 1 | 2 | 3;
+}
+
+export const SUBJECT_SUGGESTIONS = [
+  "Mathematik",
+  "Deutsch",
+  "Englisch",
+  "Physik",
+  "Chemie",
+  "Biologie",
+  "Geschichte",
+  "Geographie",
+  "Sport",
+  "Kunst",
+  "Musik",
+  "Informatik",
+  "Religion",
+  "Ethik",
+];

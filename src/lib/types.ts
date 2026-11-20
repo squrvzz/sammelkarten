@@ -1,0 +1,80 @@
+export type Role = "admin" | "editor" | "viewer";
+
+export interface Profile {
+  id: string;
+  email: string;
+  display_name: string | null;
+  role: Role;
+  active: boolean;
+  created_at: string;
+}
+
+export interface Attack {
+  name: string;
+  description: string;
+  damage: string;
+  /** 1 to 3 cost dots */
+  cost: 1 | 2 | 3;
+}
+
+export interface CardData {
+  name: string;
+  title: string;
+  /** "Geduld", the HP equivalent */
+  geduld: number;
+  subject: string;
+  room: string;
+  quote: string;
+  attacks: [Attack, Attack];
+  weakness: string;
+  resistance: string;
+  retreat: string;
+  /** e.g. "001/030" */
+  cardNumber: string;
+  illustrator: string;
+  accent: string;
+}
+
+export interface CardRow {
+  id: string;
+  number: number;
+  data: CardData;
+  photo_path: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PackData {
+  series: string;
+  schoolName: string;
+  cardCount: number;
+  tagline: string;
+  accent: string;
+}
+
+export interface PackRow {
+  id: string;
+  name: string;
+  data: PackData;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CalculatorSettings {
+  students: number;
+  packsPerStudent: number;
+  cardsPerPack: number;
+  cardsPerSheet: number;
+  pricePerPack: number;
+  sheetCost: number;
+  tonerPerSheet: number;
+  foilPerSheet: number;
+  bagPerPack: number;
+  oneTimeCosts: number;
+}
+
+export interface SeriesSettings {
+  total: number;
+}

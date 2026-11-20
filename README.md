@@ -1,0 +1,117 @@
+# Lehrerkarten Builder
+
+Webtool, mit dem ein kleines Team Sammelkarten von Lehrkräften gestaltet, als A4-Druckbogen exportiert und eine Booster-Verpackung dazu baut.
+
+- **Stack:** Next.js 16 (App Router, TypeScript), Tailwind, Supabase (Auth, Postgres, Storage)
+- **Rendering und Export** laufen komplett im Browser (`html-to-image`, `jspdf`). Es gibt keine weiteren Drittdienste, auch die Schriften (Barlow, Barlow Condensed) werden lokal aus npm-Paketen ausgeliefert.
+- **Deployment:** Docker + Caddy (automatisches HTTPS)
+
+## Seiten
+
+| Pfad | Zweck |
+| --- | --- |
+| `/login` | Anmeldung mit E-Mail und Passwort, keine Selbstregistrierung |
+| `/builder` | Formular links, Live-Vorschau rechts, Autosave als lokaler Entwurf, explizites „Speichern“ |
+| `/cards` | Kartenraster mit Suche, Fachfilter, Duplizieren, Löschen und Checkliste „Fehlt noch“ |
+| `/sheets` | Bis zu 9 Karten als A4-Bogen (3 × 3, 63 × 88 mm, 300 dpi, Schnittmarken) als PNG und PDF |
+| `/pack` | Booster-Verpackung 70 × 100 mm, PNG und PDF |
+| `/calculator` | Kosten pro Karte und Pack, Gewinn, Break-even, Standardwerte in `settings` |
+| `/admin` | Nur Admins: Konten anlegen, Rollen ändern, Konten deaktivieren, Passwort zurücksetzen |
+
+## Rollen
+
+| Rolle | Rechte |
+| --- | --- |
+| `admin` | alles, inklusive Benutzerverwaltung |
+| `editor` | Karten anlegen, **alle** Karten bearbeiten, nur **eigene** Karten löschen |
+| `viewer` | nur lesen (Karten ansehen, Bögen exportieren) |
+
+Durchgesetzt wird das per Row Level Security in der Datenbank, nicht nur in der Oberfläche. Ein Konto ohne Profilzeile oder mit `active = false` sieht nichts.
+
+## Einrichtung
+
+### 1. Supabase-Projekt
+
+Das Schema liegt als Migrationen in `supabase/migrations/`:
+
+1. `…_schema_and_rls.sql`: Tabellen `profiles`, `cards`, `packs`, `settings`, Hilfsfunktion `current_app_role()`, alle Policies
+2. `…_storage_card_photos.sql`: privater Bucket `card-photos` (max. 2 MB, nur JPEG/PNG) samt Policies
+3. `…_seed_settings.sql`: Standardwerte (Serie mit 30 Karten, Kalkulation)
+
+Anwenden mit der Supabase CLI:
+
+```bash
+npx supabase login
+npx supabase link --project-ref <PROJECT_REF>
+npx supabase db push
+```
+
+Danach im Supabase-Dashboard unter **Authentication > Sign In / Providers**:
+
+- **„Allow new users to sign up“ ausschalten.** Die App legt Konten nur über `/admin` an, und ohne Profilzeile hat ein Konto ohnehin keinen Zugriff. Abgeschaltet ist es trotzdem sauberer.
+- E-Mail-Provider aktiv lassen, „Confirm email“ ist egal (Admin-Konten werden bereits bestätigt angelegt).
+
+### 2. Umgebungsvariablen
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Wo | Bedeutung |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Browser + Server, **zur Build-Zeit** | Project URL (Settings > API) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser + Server, **zur Build-Zeit** | anon bzw. publishable key |
+| `SUPABASE_SERVICE_ROLE_KEY` | nur Server | für `/admin` und `npm run create-admin`. Nie in den Browser, nie committen |
+| `SITE_ADDRESS` | Caddy | öffentlicher Hostname, z. B. `karten.example.org` |
+
+Die beiden `NEXT_PUBLIC_*`-Werte werden beim Build ins Browser-Bundle geschrieben. Nach einer Änderung muss das Image neu gebaut werden (`docker compose build`).
+
+### 3. Ersten Admin anlegen
+
+```bash
+npm install
+npm run create-admin -- du@example.org 'langes-passwort' 'Dein Name'
+```
+
+Weitere Konten legst du danach unter `/admin` an. Das Startpasswort wird einmalig angezeigt und kann dort jederzeit neu gesetzt werden.
+
+### 4. Starten
+
+Lokal:
+
+```bash
+npm run dev
+```
+
+Produktiv mit Docker und Caddy:
+
+```bash
+docker compose up -d --build
+```
+
+Caddy holt das Zertifikat für `SITE_ADDRESS` automatisch. Dafür müssen Port 80 und 443 des Servers erreichbar sein und der DNS-Eintrag auf den Server zeigen.
+
+## Foto-Ablauf
+
+Beim Hochladen öffnet sich ein Zuschnitt-Dialog (Ziehen und Zoomen). Das Bild wird im Browser auf höchstens 800 px verkleinert, als JPEG kodiert und erst dann hochgeladen. Der Bucket ist privat, angezeigt wird über signierte URLs (1 Stunde gültig). Beim Ersetzen oder Löschen einer Karte wird die alte Datei entfernt.
+
+## Export
+
+- **Karte:** 630 × 880 px (10 px = 1 mm), der Einzelexport rendert mit Faktor 2.
+- **Druckbogen:** 2480 × 3508 px (A4 bei 300 dpi), Karten 744 × 1039 px (63 × 88 mm), zentriert, Schnittmarken in den Rändern an allen Schnittlinien. Standardmäßig ohne abgerundete Ecken, damit nach dem geraden Schneiden keine weißen Ecken bleiben. Optional einschaltbar.
+- **Pack:** 70 × 100 mm bei 300 dpi (826 × 1181 px).
+
+## Tests
+
+RLS-Tests: `supabase/tests/rls.sql` führt Abfragen als `anon`, Admin, Editor, Viewer, deaktivierter Editor und Konto ohne Profil aus und vergleicht das Ergebnis mit den erwarteten Policies. Das Skript endet immer mit einer Exception, damit alle Testdaten zurückgerollt werden. Die Meldung ist der Report (`RLS TESTS PASSED: n/n`).
+
+```bash
+psql "$DATABASE_URL" -f supabase/tests/rls.sql
+```
+
+Typprüfung: `npm run typecheck`.
+
+## Bekannte Grenzen
+
+- Der Entwurf („Autosave“) liegt im `localStorage` des jeweiligen Browsers, nicht in der Datenbank. Er ist pro Gerät und geht verloren, wenn Website-Daten gelöscht werden.
+- Der 2-MB-Limit und die JPEG/PNG-Beschränkung werden vom Bucket durchgesetzt. Die Oberfläche lädt ohnehin nur zugeschnittene JPEGs unter 800 px hoch.
