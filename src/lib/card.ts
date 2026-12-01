@@ -11,6 +11,9 @@ export const PACK_H = 1000;
 /** Photo window inside the card. The cropper uses the same aspect ratio. */
 export const PHOTO_W = 550;
 export const PHOTO_H = 300;
+export const PHOTO_MIN_PRINT_DPI = 300;
+export const PHOTO_MIN_PRINT_WIDTH = Math.ceil((PHOTO_W / PX_PER_MM / 25.4) * PHOTO_MIN_PRINT_DPI);
+export const PHOTO_MIN_PRINT_HEIGHT = Math.ceil((PHOTO_H / PX_PER_MM / 25.4) * PHOTO_MIN_PRINT_DPI);
 
 export const DEFAULT_TOTAL = 30;
 
@@ -23,6 +26,7 @@ export const emptyAttack = () => ({
 
 export function defaultCard(number = 1, total = DEFAULT_TOTAL): CardData {
   return {
+    cardType: "normal",
     name: "",
     title: "BASIS-LEHRER",
     geduld: 100,
@@ -50,9 +54,13 @@ export function defaultPack(): PackData {
 }
 
 export const DEFAULT_CALCULATOR: CalculatorSettings = {
-  students: 120,
+  students: 32,
   packsPerStudent: 1,
-  cardsPerPack: 5,
+  cardsPerPack: 3,
+  teachers: 32,
+  totalPacks: 300,
+  specialsPerTeacher: 1,
+  reservePercent: 10,
   cardsPerSheet: 9,
   pricePerPack: 1.5,
   sheetCost: 0.35,

@@ -2,38 +2,61 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useCanEdit } from "@/components/ProfileProvider";
 import CardView from "@/components/CardView";
 import CardBack from "@/components/CardBack";
 import ScaledBox from "@/components/ScaledBox";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import { CARD_H, CARD_W, defaultPack, formatCardNumber, normalizeCard } from "@/lib/card";
-import {
-  canvasToBlob,
-  canvasesToPdfBlob,
-  composeBackSheet,
-  composeSheet,
-  downloadBlob,
-  mirrorIndex,
-  urlToDataUrl,
-} from "@/lib/export";
-import type { CardRow, PackData, PackRow } from "@/lib/types";
+import { downloadBlob } from "@/lib/export";
+import { getBleedRect, getCardRect, mirrorIndex, PRINT_LAYOUT } from "@/lib/printLayout";
+import type { CardRow, PackData, PackRow, PrinterProfile } from "@/lib/types";
 
 const MAX = 9;
-type Job = "pdf" | "png-front" | "png-back";
+type Job = "duplex" | "fronts" | "backs" | "calibration";
+
+const EMPTY_PROFILE: PrinterProfile = {
+  id: "",
+  name: "Standard",
+  back_offset_x_mm: 0,
+  back_offset_y_mm: 0,
+  back_scale_percent: 100,
+  flip_edge: "long",
+  gap_mm: PRINT_LAYOUT.defaultGapMm,
+};
 
 export default function SheetsPage() {
   const supabase = useRef(createClient()).current;
+  const canEdit = useCanEdit();
   const [cards, setCards] = useState<CardRow[] | null>(null);
   const [packs, setPacks] = useState<PackRow[]>([]);
+  const [profiles, setProfiles] = useState<PrinterProfile[]>([]);
+  const [profile, setProfile] = useState<PrinterProfile>(EMPTY_PROFILE);
   const [packId, setPackId] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+  const [queueIds, setQueueIds] = useState<string[] | null>(null);
   const [q, setQ] = useState("");
   const [rounded, setRounded] = useState(false);
   const [marks, setMarks] = useState(true);
   const [withBack, setWithBack] = useState(true);
-  const [side, setSide] = useState<"front" | "back">("front");
+  const [side, setSide] = useState<"front" | "back" | "through">("front");
   const [busy, setBusy] = useState<Job | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("queue") !== "1") return;
+    try {
+      const saved = localStorage.getItem("lk-print-queue");
+      const parsed: unknown = saved ? JSON.parse(saved) : null;
+      if (!Array.isArray(parsed) || parsed.some((id) => typeof id !== "string")) {
+        setMsg({ kind: "err", text: "Druckwarteschlange fehlt oder ist ungültig." });
+        return;
+      }
+      setQueueIds(parsed);
+    } catch (error) {
+      setMsg({ kind: "err", text: error instanceof Error ? error.message : "Druckwarteschlange konnte nicht geladen werden." });
+    }
+  }, []);
 
   useEffect(() => {
     supabase.from("cards").select("*").order("number").then(({ data, error }) => {
@@ -45,11 +68,23 @@ export default function SheetsPage() {
       setPacks(list);
       if (list[0]) setPackId(list[0].id);
     });
+    supabase.from("printer_profiles").select("*").order("name").then(({ data, error }) => {
+      if (error) {
+        setMsg({ kind: "err", text: `Druckerprofile konnten nicht geladen werden: ${error.message}` });
+        return;
+      }
+      const list = (data as PrinterProfile[]) ?? [];
+      setProfiles(list);
+      if (list[0]) setProfile(list[0]);
+    });
   }, [supabase]);
 
   const urls = useSignedUrls((cards ?? []).map((c) => c.photo_path));
   const byId = useMemo(() => new Map((cards ?? []).map((c) => [c.id, c])), [cards]);
   const chosen = selected.map((id) => byId.get(id)).filter(Boolean) as CardRow[];
+  const queueCards = queueIds?.map((id) => byId.get(id)).filter(Boolean) as CardRow[] | undefined;
+  const exportCards = queueIds ? queueCards ?? [] : chosen;
+  const previewCards = queueIds ? exportCards.slice(0, MAX) : chosen;
   const backData: PackData = useMemo(() => {
     const p = packs.find((x) => x.id === packId);
     return { ...defaultPack(), ...(p?.data ?? {}) };
@@ -61,32 +96,40 @@ export default function SheetsPage() {
   }, [cards, q]);
 
   function toggle(id: string) {
+    if (queueIds) {
+      localStorage.removeItem("lk-print-queue");
+      setQueueIds(null);
+    }
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= MAX ? s : [...s, id]));
   }
 
   async function run(job: Job) {
-    if (!chosen.length) return;
+    if (!exportCards.length && job !== "calibration") return;
+    if (queueIds && exportCards.length !== queueIds.length) {
+      setMsg({ kind: "err", text: "Mindestens eine Karte aus der Druckwarteschlange ist nicht mehr verfügbar." });
+      return;
+    }
     setBusy(job);
     setMsg(null);
     try {
-      const opts = { rounded, cropMarks: marks };
-      if (job === "png-back") {
-        downloadBlob(await canvasToBlob(await composeBackSheet(backData, chosen.length, opts)), "lehrerkarten-bogen-rueckseite.png");
-      } else {
-        const items = await Promise.all(
-          chosen.map(async (c) => ({
-            data: normalizeCard(c.data),
-            photoUrl: c.photo_path && urls[c.photo_path] ? await urlToDataUrl(urls[c.photo_path]) : null,
-          })),
-        );
-        const front = await composeSheet(items, opts);
-        if (job === "png-front") downloadBlob(await canvasToBlob(front), "lehrerkarten-bogen-vorderseite.png");
-        else {
-          const pages = [front];
-          if (withBack) pages.push(await composeBackSheet(backData, chosen.length, opts));
-          downloadBlob(await canvasesToPdfBlob(pages, 210, 297), "lehrerkarten-bogen.pdf");
-        }
+      const response = await fetch("/api/print-pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: job,
+          cardIds: exportCards.map((card) => card.id),
+          packId,
+          profile,
+          rounded,
+          cropMarks: marks,
+        }),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.error ?? "PDF-Erstellung fehlgeschlagen.");
       }
+      const filename = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ?? `lehrerkarten-${job}.pdf`;
+      downloadBlob(await response.blob(), filename);
       setMsg({ kind: "ok", text: "Export fertig." });
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Export fehlgeschlagen." });
@@ -95,9 +138,66 @@ export default function SheetsPage() {
     }
   }
 
+  async function saveProfile() {
+    setMsg(null);
+    const values = {
+      name: profile.name.trim(),
+      back_offset_x_mm: profile.back_offset_x_mm,
+      back_offset_y_mm: profile.back_offset_y_mm,
+      back_scale_percent: profile.back_scale_percent,
+      flip_edge: profile.flip_edge,
+      gap_mm: profile.gap_mm,
+    };
+    if (!values.name) {
+      setMsg({ kind: "err", text: "Bitte einen Profilnamen eingeben." });
+      return;
+    }
+    const query = profile.id
+      ? supabase.from("printer_profiles").update(values).eq("id", profile.id)
+      : supabase.from("printer_profiles").insert(values);
+    const { data, error } = await query.select("*").single();
+    if (error) {
+      setMsg({ kind: "err", text: `Druckerprofil konnte nicht gespeichert werden: ${error.message}` });
+      return;
+    }
+    const saved = data as PrinterProfile;
+    setProfiles((list) => [...list.filter((item) => item.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name)));
+    setProfile(saved);
+    setMsg({ kind: "ok", text: "Druckerprofil gespeichert." });
+  }
+
   if (!cards) return <p className="p-4 text-slate-600">Lade …</p>;
 
   const showBack = side === "back" && withBack;
+  const showThrough = side === "through" && withBack;
+  const pageCard = (card: CardRow, index: number, back: boolean) => {
+    const slot = back ? mirrorIndex(index, profile.flip_edge) : index;
+    const trim = getCardRect(Math.floor(slot / 3), slot % 3, profile.gap_mm);
+    const bleed = getBleedRect(Math.floor(slot / 3), slot % 3, profile.gap_mm);
+    const scale = back ? profile.back_scale_percent / 100 : 1;
+    const widthMm = bleed.widthMm * scale;
+    const heightMm = bleed.heightMm * scale;
+    const leftMm = trim.xMm + trim.widthMm / 2 + (back ? profile.back_offset_x_mm : 0) - widthMm / 2;
+    const topMm = trim.yMm + trim.heightMm / 2 + (back ? profile.back_offset_y_mm : 0) - heightMm / 2;
+    return (
+      <div
+        key={`${back ? "back" : "front"}-${index}`}
+        className="absolute overflow-hidden"
+        style={{
+          left: `${leftMm / PRINT_LAYOUT.pageWidthMm * 100}%`,
+          top: `${topMm / PRINT_LAYOUT.pageHeightMm * 100}%`,
+          width: `${widthMm / PRINT_LAYOUT.pageWidthMm * 100}%`,
+          height: `${heightMm / PRINT_LAYOUT.pageHeightMm * 100}%`,
+        }}
+      >
+        <ScaledBox w={CARD_W} h={CARD_H}>
+          {back
+            ? <CardBack data={backData} rounded={rounded} />
+            : <CardView data={normalizeCard(card.data)} photoUrl={card.photo_path ? urls[card.photo_path] : null} rounded={rounded} />}
+        </ScaledBox>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -131,66 +231,134 @@ export default function SheetsPage() {
         <section className="space-y-3">
           <div className="card-panel space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-bold">Vorschau ({chosen.length}/{MAX})</h2>
-              <div className="flex gap-1" role="tablist" aria-label="Seite">
-                <button role="tab" aria-selected={!showBack} className={`${!showBack ? "btn-primary" : "btn-secondary"} px-3 py-1`} onClick={() => setSide("front")}>Vorderseite</button>
+              <h2 className="font-bold">Vorschau ({queueIds ? `${Math.min(queueIds.length, MAX)}/${queueIds.length} Warteschlange` : `${chosen.length}/${MAX}`})</h2>
+              <div className="flex flex-wrap gap-1" role="tablist" aria-label="Seite">
+                <button role="tab" aria-selected={side === "front"} className={`${side === "front" ? "btn-primary" : "btn-secondary"} px-3 py-1`} onClick={() => setSide("front")}>Vorderseite</button>
                 <button role="tab" aria-selected={showBack} disabled={!withBack} className={`${showBack ? "btn-primary" : "btn-secondary"} px-3 py-1`} onClick={() => setSide("back")}>Rückseite</button>
+                <button role="tab" aria-selected={showThrough} disabled={!withBack} className={`${showThrough ? "btn-primary" : "btn-secondary"} px-3 py-1`} onClick={() => setSide("through")}>Durchlicht</button>
               </div>
-              {selected.length > 0 && <button className="text-sm underline" onClick={() => setSelected([])}>Leeren</button>}
+              {queueIds && (
+                <button
+                  type="button"
+                  className="text-sm underline"
+                  onClick={() => { localStorage.removeItem("lk-print-queue"); setQueueIds(null); }}
+                >
+                  Warteschlange leeren
+                </button>
+              )}
+              {!queueIds && selected.length > 0 && <button className="text-sm underline" onClick={() => setSelected([])}>Leeren</button>}
             </div>
-            <div className="mx-auto grid grid-cols-3 border border-slate-300 bg-white shadow-inner" style={{ aspectRatio: "63 / 88", maxWidth: 420, padding: 0 }}>
-              {Array.from({ length: MAX }, (_, i) => {
-                // On the back sheet the slot shows the back of the card whose front is in the mirrored column.
-                const c = showBack ? chosen[mirrorIndex(i)] : chosen[i];
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    disabled={!c || showBack}
-                    onClick={() => c && toggle(c.id)}
-                    className="relative block h-full w-full overflow-hidden border border-dashed border-slate-200"
-                    aria-label={c ? (showBack ? `Rückseite zu ${c.data.name}` : `${c.data.name} entfernen`) : `Platz ${i + 1} frei`}
-                  >
-                    {c && (
+            <div
+              className="relative mx-auto overflow-hidden border border-slate-300 bg-white shadow-inner"
+              style={{ aspectRatio: `${PRINT_LAYOUT.pageWidthMm} / ${PRINT_LAYOUT.pageHeightMm}`, maxWidth: 420 }}
+            >
+              {(side === "front" || showThrough) && previewCards.map((card, i) => (
+                (() => {
+                  const bleed = getBleedRect(Math.floor(i / 3), i % 3, profile.gap_mm);
+                  return (
+                    <button
+                      key={`${card.id}-${i}`}
+                      type="button"
+                      onClick={() => toggle(card.id)}
+                      className="absolute overflow-hidden"
+                      style={{
+                        left: `${bleed.xMm / PRINT_LAYOUT.pageWidthMm * 100}%`,
+                        top: `${bleed.yMm / PRINT_LAYOUT.pageHeightMm * 100}%`,
+                        width: `${bleed.widthMm / PRINT_LAYOUT.pageWidthMm * 100}%`,
+                        height: `${bleed.heightMm / PRINT_LAYOUT.pageHeightMm * 100}%`,
+                      }}
+                      aria-label={`${card.data.name || "Karte"} entfernen`}
+                    >
                       <ScaledBox w={CARD_W} h={CARD_H}>
-                        {showBack ? (
-                          <CardBack data={backData} rounded={rounded} />
-                        ) : (
-                          <CardView data={c.data} photoUrl={c.photo_path ? urls[c.photo_path] : null} rounded={rounded} />
-                        )}
+                        <CardView data={normalizeCard(card.data)} photoUrl={card.photo_path ? urls[card.photo_path] : null} rounded={rounded} />
                       </ScaledBox>
-                    )}
-                  </button>
-                );
-              })}
+                    </button>
+                  );
+                })()
+              ))}
+              {(showBack || showThrough) && (
+                <div
+                  className={`absolute inset-0 ${showThrough ? "pointer-events-none opacity-50" : ""}`}
+                  style={showThrough ? { transform: profile.flip_edge === "long" ? "scaleX(-1)" : "scaleY(-1)", transformOrigin: "center" } : undefined}
+                >
+                  {previewCards.map((card, i) => pageCard(card, i, true))}
+                </div>
+              )}
             </div>
 
             <label className="flex items-center gap-2 font-normal"><input type="checkbox" checked={withBack} onChange={(e) => { setWithBack(e.target.checked); if (!e.target.checked) setSide("front"); }} /> Rückseite für doppelseitigen Druck</label>
             {withBack && (
-              <div>
-                <label htmlFor="back-pack">Rückseite aus Pack</label>
-                <select id="back-pack" className="input" value={packId} onChange={(e) => setPackId(e.target.value)}>
-                  {packs.length === 0 && <option value="">Standard (noch kein Pack gespeichert)</option>}
-                  {packs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-                <p className="mt-1 text-xs text-slate-500">Serientext, Schulname und Farbe kommen vom Pack und lassen sich unter „Booster“ ändern.</p>
-              </div>
+              <>
+                <div>
+                  <label htmlFor="back-pack">Rückseite aus Pack</label>
+                  <select id="back-pack" className="input" value={packId} onChange={(e) => setPackId(e.target.value)}>
+                    {packs.length === 0 && <option value="">Standard (noch kein Pack gespeichert)</option>}
+                    {packs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                  <p className="mt-1 text-xs text-slate-500">Serientext, Schulname und Farbe kommen vom Pack und lassen sich unter „Booster“ ändern.</p>
+                </div>
+                <fieldset className="rounded-lg border border-slate-200 p-3">
+                  <legend className="px-1 text-sm font-semibold text-slate-700">Druckerprofil</legend>
+                  <label htmlFor="printer-profile">Profil
+                    <select
+                      id="printer-profile"
+                      className="input"
+                      value={profile.id}
+                      onChange={(e) => setProfile(profiles.find((item) => item.id === e.target.value) ?? EMPTY_PROFILE)}
+                    >
+                      <option value="">Standard (nicht gespeichert)</option>
+                      {profiles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                  </label>
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <label htmlFor="printer-profile-name">Profilname
+                      <input id="printer-profile-name" className="input" value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} />
+                    </label>
+                    <label htmlFor="flip-edge">Wenden an
+                      <select id="flip-edge" className="input" value={profile.flip_edge} onChange={(e) => setProfile({ ...profile, flip_edge: e.target.value as PrinterProfile["flip_edge"] })}>
+                        <option value="long">Langer Kante</option>
+                        <option value="short">Kurzer Kante</option>
+                      </select>
+                    </label>
+                    <label htmlFor="back-offset-x">Rückseitenversatz horizontal (mm)
+                      <input id="back-offset-x" className="input" type="number" step="0.1" min={-10} max={10} value={profile.back_offset_x_mm} onChange={(e) => setProfile({ ...profile, back_offset_x_mm: Number(e.target.value) || 0 })} />
+                    </label>
+                    <label htmlFor="back-offset-y">Rückseitenversatz vertikal (mm)
+                      <input id="back-offset-y" className="input" type="number" step="0.1" min={-10} max={10} value={profile.back_offset_y_mm} onChange={(e) => setProfile({ ...profile, back_offset_y_mm: Number(e.target.value) || 0 })} />
+                    </label>
+                    <label htmlFor="back-scale">Rückseitige Skalierung (%)
+                      <input id="back-scale" className="input" type="number" step="0.1" min={80} max={120} value={profile.back_scale_percent} onChange={(e) => setProfile({ ...profile, back_scale_percent: Number(e.target.value) || 100 })} />
+                    </label>
+                    <label htmlFor="gap-mm">Abstand / Beschnitt (mm)
+                      <input id="gap-mm" className="input" type="number" step="0.1" min={0} max={PRINT_LAYOUT.maxGapMm} value={profile.gap_mm} onChange={(e) => setProfile({ ...profile, gap_mm: Number(e.target.value) || 0 })} />
+                    </label>
+                  </div>
+                  {canEdit && <button type="button" className="btn-secondary mt-3" onClick={saveProfile}>Profil speichern</button>}
+                  {!canEdit && <p className="mt-2 text-xs text-slate-500">Nur Lesezugriff: Profiländerungen gelten nur für diesen Export.</p>}
+                  <p className="mt-2 text-xs font-normal text-slate-500">Versatz und Skalierung verändern nur die Rückseitenkarten, nicht die Schnittmarken. Positive Werte gehen nach rechts bzw. unten. Raster-Standard: 3 mm.</p>
+                </fieldset>
+              </>
             )}
             <label className="flex items-center gap-2 font-normal"><input type="checkbox" checked={marks} onChange={(e) => setMarks(e.target.checked)} /> Schnittmarken</label>
             <label className="flex items-center gap-2 font-normal"><input type="checkbox" checked={rounded} onChange={(e) => setRounded(e.target.checked)} /> Abgerundete Kartenecken (sonst bis zum Rand, zum geraden Schneiden)</label>
 
             <div className="flex flex-wrap gap-2">
-              <button className="btn-primary" disabled={!chosen.length || !!busy} onClick={() => run("pdf")}>
-                {busy === "pdf" ? "Erzeuge PDF …" : withBack ? "PDF (Vorder- + Rückseite)" : "PDF herunterladen"}
+              <button className="btn-primary" disabled={!exportCards.length || !!busy} onClick={() => run(withBack ? "duplex" : "fronts")}>
+                {busy === "duplex" || busy === "fronts" ? "Erzeuge PDF …" : withBack ? "PDF Duplex" : "PDF Vorderseiten"}
               </button>
-              <button className="btn-secondary" disabled={!chosen.length || !!busy} onClick={() => run("png-front")}>{busy === "png-front" ? "Erzeuge PNG …" : "PNG Vorderseite"}</button>
-              {withBack && <button className="btn-secondary" disabled={!chosen.length || !!busy} onClick={() => run("png-back")}>{busy === "png-back" ? "Erzeuge PNG …" : "PNG Rückseite"}</button>}
+              <button className="btn-secondary" disabled={!exportCards.length || !!busy} onClick={() => run("fronts")}>{busy === "fronts" ? "Erzeuge PDF …" : "PDF Vorderseiten"}</button>
+              {withBack && <button className="btn-secondary" disabled={!exportCards.length || !!busy} onClick={() => run("backs")}>{busy === "backs" ? "Erzeuge PDF …" : "PDF Rückseiten"}</button>}
+              <button className="btn-secondary" disabled={!!busy} onClick={() => run("calibration")}>{busy === "calibration" ? "Erzeuge Testseite …" : "Kalibrierungsseite"}</button>
             </div>
             {withBack && (
               <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
-                Drucken: Duplex, <strong>Wenden an der langen Kante</strong>, Skalierung 100 % (nicht „An Seite anpassen“). Die Rückseite ist gespiegelt angeordnet, damit sie genau hinter der Vorderseite liegt.
+                Duplexdruck: <strong>Wenden an der {profile.flip_edge === "long" ? "langen" : "kurzen"} Kante</strong>, Papierformat A4, Skalierung 100 % (keine Seitenanpassung). Das PDF enthält Vorder- und Rückseite abwechselnd.
               </p>
             )}
+            {queueIds && <p className="rounded-lg bg-blue-50 p-2 text-sm text-blue-900">Druckwarteschlange geladen: {queueIds.length} Karten auf {Math.ceil(queueIds.length / MAX)} Bögen. Vorschau zeigt den ersten Bogen; Export verarbeitet die gesamte Warteschlange.</p>}
+            <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
+              <strong>Kalibrieren:</strong> Test-PDF doppelseitig bei 100 % drucken. Blatt gegen das Licht halten, Versatz der neun Kreuze messen und die Werte im Druckerprofil in 0,1-mm-Schritten korrigieren. Die mm-Skala auf beiden Seiten prüfen; Kartenbilder sind 300-dpi-tauglich, Texte bleiben Vektoren.
+            </div>
             <p aria-live="polite" className={`text-sm ${msg?.kind === "err" ? "text-red-700" : "text-green-700"}`}>{msg?.text}</p>
           </div>
         </section>

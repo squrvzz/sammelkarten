@@ -335,6 +335,12 @@ export default function BuilderClient() {
           <section className="card-panel grid gap-3 sm:grid-cols-2">
             <Field label="Name *"><input className="input" required maxLength={40} value={data.name} onChange={(e) => patch({ name: e.target.value })} /></Field>
             <Field label="Titel"><input className="input" maxLength={30} value={data.title} onChange={(e) => patch({ title: e.target.value })} /></Field>
+            <Field label="Kartentyp">
+              <select className="input" value={data.cardType} onChange={(e) => patch({ cardType: e.target.value as CardData["cardType"] })}>
+                <option value="normal">Normal</option>
+                <option value="special">Special</option>
+              </select>
+            </Field>
             <Field label="Geduld (HP)"><input className="input" type="number" min={0} max={999} value={data.geduld} onChange={(e) => patch({ geduld: Math.max(0, parseInt(e.target.value || "0", 10)) })} /></Field>
             <Field label="Fach">
               <input className="input" list="subjects" maxLength={24} value={data.subject} onChange={(e) => patch({ subject: e.target.value })} />

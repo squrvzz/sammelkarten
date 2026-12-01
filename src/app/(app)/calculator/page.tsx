@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import { useCanEdit } from "@/components/ProfileProvider";
 import { loadSetting, saveSetting } from "@/lib/settings";
 import { DEFAULT_CALCULATOR } from "@/lib/card";
-import { calculate, formatEur, formatEur4 } from "@/lib/calc";
-import type { CalculatorSettings } from "@/lib/types";
+import { buildPrintQueue, calculate, formatEur, formatEur4 } from "@/lib/calc";
+import type { CalculatorSettings, CardRow } from "@/lib/types";
 
 type Key = keyof CalculatorSettings;
 
 const FIELDS: { key: Key; label: string; unit: string; step: number }[] = [
-  { key: "students", label: "Anzahl Schüler:innen", unit: "", step: 1 },
-  { key: "packsPerStudent", label: "Packs pro Schüler:in", unit: "", step: 1 },
+  { key: "teachers", label: "Lehrer:innen", unit: "", step: 1 },
+  { key: "totalPacks", label: "Packs gesamt", unit: "", step: 1 },
   { key: "cardsPerPack", label: "Karten pro Pack", unit: "", step: 1 },
+  { key: "specialsPerTeacher", label: "Specials pro Lehrer:in", unit: "1–3", step: 1 },
+  { key: "reservePercent", label: "Reserve", unit: "%", step: 1 },
   { key: "cardsPerSheet", label: "Karten pro Karton-Bogen", unit: "A4: 9", step: 1 },
   { key: "pricePerPack", label: "Preis pro Pack", unit: "€", step: 0.05 },
   { key: "sheetCost", label: "Kosten pro Karton-Bogen", unit: "€", step: 0.01 },
@@ -33,16 +37,27 @@ function Row({ label, value, strong, tone }: { label: string; value: string; str
 
 export default function CalculatorPage() {
   const canEdit = useCanEdit();
+  const router = useRouter();
+  const supabase = useMemo(() => createClient(), []);
   const [s, setS] = useState<CalculatorSettings>(DEFAULT_CALCULATOR);
+  const [cards, setCards] = useState<CardRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
-    loadSetting<CalculatorSettings>("calculator", DEFAULT_CALCULATOR).then((v) => {
-      setS(v);
+    Promise.all([
+      loadSetting<CalculatorSettings>("calculator", DEFAULT_CALCULATOR),
+      supabase.from("cards").select("*").order("number"),
+    ]).then(([settings, result]) => {
+      setS(settings);
+      if (result.error) setMsg({ kind: "err", text: `Karten konnten nicht geladen werden: ${result.error.message}` });
+      setCards((result.data as CardRow[]) ?? []);
+      setLoaded(true);
+    }).catch((error: unknown) => {
+      setMsg({ kind: "err", text: error instanceof Error ? error.message : "Daten konnten nicht geladen werden." });
       setLoaded(true);
     });
-  }, []);
+  }, [supabase]);
 
   const r = useMemo(() => calculate(s), [s]);
 
@@ -51,7 +66,35 @@ export default function CalculatorPage() {
     setMsg(err ? { kind: "err", text: err } : { kind: "ok", text: "Standardwerte gespeichert." });
   }
 
+  function applyPrintQueue() {
+    const queue = buildPrintQueue(cards, r);
+    if (queue.missingNormalCards || queue.missingSpecialCards) {
+      setMsg({
+        kind: "err",
+        text: `Druckwarteschlange unvollständig: ${[
+          queue.missingNormalCards ? "keine normalen Kartendesigns" : "",
+          queue.missingSpecialCards ? "keine Special-Kartendesigns" : "",
+        ].filter(Boolean).join(", ")}. Markiere Kartentypen im Karteneditor.`,
+      });
+      return;
+    }
+    if (!queue.cardIds.length) {
+      setMsg({ kind: "err", text: "Die Druckwarteschlange enthält keine Karten." });
+      return;
+    }
+    try {
+      localStorage.setItem("lk-print-queue", JSON.stringify(queue.cardIds));
+      router.push("/sheets?queue=1");
+    } catch (error) {
+      setMsg({ kind: "err", text: error instanceof Error ? error.message : "Druckwarteschlange konnte nicht gespeichert werden." });
+    }
+  }
+
   if (!loaded) return <p className="p-4 text-slate-600">Lade …</p>;
+
+  const queue = buildPrintQueue(cards, r);
+  const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+  const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 1 });
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -65,7 +108,8 @@ export default function CalculatorPage() {
                 id={f.key}
                 type="number"
                 inputMode="decimal"
-                min={0}
+                min={f.key === "specialsPerTeacher" ? 1 : 0}
+                max={f.key === "specialsPerTeacher" ? 3 : undefined}
                 step={f.step}
                 className="input"
                 value={Number.isFinite(s[f.key]) ? s[f.key] : ""}
@@ -91,6 +135,10 @@ export default function CalculatorPage() {
         <div className="card-panel">
           <h2 className="mb-1 font-bold">Ergebnis</h2>
           <dl>
+            <Row label="Normale Karten pro Lehrer:in (Ø)" value={number.format(r.normalCardsPerTeacher)} />
+            <Row label="Specials pro Lehrer:in" value={String(r.specialsPerTeacher)} />
+            <Row label="Karten gesamt inkl. Reserve" value={String(r.printCards)} strong />
+            <Row label="Chance auf mindestens ein Special pro Pack" value={percent.format(r.chanceAtLeastOneSpecial)} />
             <Row label="Kosten pro Karte" value={formatEur4(r.costPerCard)} strong />
             <Row label="Kosten pro Pack" value={formatEur4(r.costPerPack)} strong />
             <Row label="Gewinn" value={formatEur(r.profit)} strong tone={r.profit >= 0 ? "good" : "bad"} />
@@ -111,11 +159,38 @@ export default function CalculatorPage() {
           <h2 className="mb-1 font-bold">Details</h2>
           <dl>
             <Row label="Packs insgesamt" value={String(r.packs)} />
-            <Row label="Karten insgesamt" value={String(r.cards)} />
+            <Row label="Karten ohne Reserve" value={String(r.cards)} />
             <Row label="Karton-Bögen (aufgerundet)" value={String(r.sheets)} />
             <Row label="Gesamtkosten inkl. Einmalkosten" value={formatEur(r.totalCost)} />
             <Row label="Einnahmen" value={formatEur(r.revenue)} />
           </dl>
+        </div>
+        <div className="card-panel">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold">Druckwarteschlange</h2>
+            <button type="button" className="btn-primary" onClick={applyPrintQueue} disabled={!queue.rows.length}>
+              Bögen für /sheets befüllen
+            </button>
+          </div>
+          {(queue.missingNormalCards || queue.missingSpecialCards) && (
+            <p className="mb-2 text-sm text-amber-800">Damit die Warteschlange vollständig ist, müssen normale und Special-Karten im Karteneditor angelegt sein.</p>
+          )}
+          <div className="max-h-72 overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead><tr className="border-b"><th className="py-1">Lehrerkarte</th><th>Typ</th><th className="text-right">Kopien</th></tr></thead>
+              <tbody>
+                {queue.rows.map((item) => (
+                  <tr key={item.cardId} className="border-b border-slate-100">
+                    <td className="py-1">{item.cardNumber}. {item.cardName}</td>
+                    <td>{item.cardType === "special" ? "Special" : "Normal"}</td>
+                    <td className="text-right">{item.copies}</td>
+                  </tr>
+                ))}
+                {queue.rows.length === 0 && <tr><td colSpan={3} className="py-2 text-slate-500">Noch keine passenden Kartendesigns vorhanden.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Gesamt {queue.cardIds.length} Karten auf {r.sheets} Druckbögen (9 Karten pro Bogen). Die Verteilung ist je Kartentyp gleichmäßig; Restkopien gehen an die ersten Karten.</p>
         </div>
       </section>
     </div>

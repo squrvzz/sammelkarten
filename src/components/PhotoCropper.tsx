@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { PHOTO_MIN_PRINT_HEIGHT, PHOTO_MIN_PRINT_WIDTH } from "@/lib/card";
 import { PHOTO_ASPECT, clampCrop, coverScale, cropToJpeg, loadBitmap, type Crop } from "@/lib/image";
 
 const FRAME_W = 440;
@@ -50,6 +51,7 @@ export default function PhotoCropper({
   const update = useCallback(
     (fn: (c: Crop) => Crop) => {
       if (!bmp) return;
+      setError(null);
       setCrop((c) => clampCrop(fn(c), bmp.width, bmp.height, FRAME_W, FRAME_H));
     },
     [bmp],
@@ -73,8 +75,8 @@ export default function PhotoCropper({
     setBusy(true);
     try {
       onDone(await cropToJpeg(bmp, crop, FRAME_W, FRAME_H));
-    } catch {
-      setError("Das Bild konnte nicht verarbeitet werden.");
+    } catch (cropError) {
+      setError(cropError instanceof Error ? cropError.message : "Das Bild konnte nicht verarbeitet werden.");
       setBusy(false);
     }
   }
@@ -83,10 +85,11 @@ export default function PhotoCropper({
     <div role="dialog" aria-modal="true" aria-label="Foto zuschneiden" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
       <div className="card-panel w-full max-w-[520px] space-y-3">
         <h2 className="text-lg font-bold">Foto zuschneiden</h2>
-        <p className="text-sm text-slate-600">Ziehen zum Verschieben, Regler zum Zoomen. Das Bild wird auf höchstens 800 px verkleinert.</p>
-        {error ? (
-          <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{error}</p>
-        ) : (
+        <p className="text-sm text-slate-600">
+          Ziehen zum Verschieben, Regler zum Zoomen. Mindestens {PHOTO_MIN_PRINT_WIDTH} × {PHOTO_MIN_PRINT_HEIGHT} px für 300 dpi; maximal 800 px.
+        </p>
+        {error && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+        {bmp && (
           <div className="flex justify-center">
             <canvas
               ref={canvasRef}

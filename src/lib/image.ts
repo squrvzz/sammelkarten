@@ -1,6 +1,12 @@
 "use client";
 
-import { PHOTO_H, PHOTO_W } from "./card";
+import {
+  PHOTO_H,
+  PHOTO_MIN_PRINT_DPI,
+  PHOTO_MIN_PRINT_HEIGHT,
+  PHOTO_MIN_PRINT_WIDTH,
+  PHOTO_W,
+} from "./card";
 
 export const MAX_PHOTO_SIDE = 800;
 export const PHOTO_ASPECT = PHOTO_W / PHOTO_H;
@@ -49,6 +55,11 @@ export async function cropToJpeg(
   const scaleDown = Math.min(1, MAX_PHOTO_SIDE / Math.max(srcW, srcH));
   const outW = Math.max(1, Math.round(srcW * scaleDown));
   const outH = Math.max(1, Math.round(srcH * scaleDown));
+  if (outW < PHOTO_MIN_PRINT_WIDTH || outH < PHOTO_MIN_PRINT_HEIGHT) {
+    throw new Error(
+      `Für mindestens ${PHOTO_MIN_PRINT_DPI} dpi muss der Fotoausschnitt mindestens ${PHOTO_MIN_PRINT_WIDTH} × ${PHOTO_MIN_PRINT_HEIGHT} Pixel haben.`,
+    );
+  }
 
   const canvas = document.createElement("canvas");
   canvas.width = outW;

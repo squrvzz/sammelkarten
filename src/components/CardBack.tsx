@@ -10,9 +10,8 @@ const SHINE =
   "repeating-linear-gradient(115deg, rgba(255,255,255,0) 0px, rgba(255,255,255,0) 70px, rgba(255,255,255,0.5) 70px, rgba(255,255,255,0.5) 96px, rgba(255,255,255,0) 96px, rgba(255,255,255,0) 150px, rgba(255,255,255,0.28) 150px, rgba(255,255,255,0.28) 160px)";
 
 /**
- * Card back, 630 x 880 px like the front. Deliberately plain and full bleed:
- * home printers misalign the back side by 1 to 2 mm, so there are no thin borders
- * that would reveal the offset. Uses the pack data (series, school, color).
+ * Card back, 630 x 880 px like the front. The background runs to the bleed edge;
+ * all identifying content stays at least 4 mm inside the trim.
  */
 export default function CardBack({ data, rounded = true }: { data: PackData; rounded?: boolean }) {
   const accent = data.accent || "#3b5bdb";
@@ -23,7 +22,7 @@ export default function CardBack({ data, rounded = true }: { data: PackData; rou
         height: CARD_H,
         borderRadius: rounded ? 36 : 0,
         background: `${SHINE}, ${HOLO_GRADIENT}`,
-        padding: 22,
+        padding: 0,
         boxSizing: "border-box",
         position: "relative",
         overflow: "hidden",
@@ -36,7 +35,7 @@ export default function CardBack({ data, rounded = true }: { data: PackData; rou
         style={{
           width: "100%",
           height: "100%",
-          borderRadius: 16,
+          borderRadius: 0,
           boxSizing: "border-box",
           position: "relative",
           overflow: "hidden",
@@ -45,7 +44,7 @@ export default function CardBack({ data, rounded = true }: { data: PackData; rou
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "54px 30px 50px",
+          padding: "62px 56px",
         }}
       >
         {/* diagonal pattern */}

@@ -13,7 +13,7 @@ Webtool, mit dem ein kleines Team Sammelkarten von Lehrkräften gestaltet, als A
 | `/login` | Anmeldung mit E-Mail und Passwort, keine Selbstregistrierung |
 | `/builder` | Formular links, Live-Vorschau rechts, Autosave als lokaler Entwurf, explizites „Speichern“ |
 | `/cards` | Kartenraster mit Suche, Fachfilter, Duplizieren, Löschen und Checkliste „Fehlt noch“ |
-| `/sheets` | Bis zu 9 Karten als A4-Bogen (3 × 3, 63 × 88 mm, 300 dpi, Schnittmarken) als PNG und PDF |
+| `/sheets` | A4-Druckbögen mit Duplex-PDF, getrennten Vorder-/Rückseiten-PDFs, Druckerprofilen und Kalibrierung |
 | `/pack` | Booster-Verpackung 70 × 100 mm, PNG und PDF |
 | `/calculator` | Kosten pro Karte und Pack, Gewinn, Break-even, Standardwerte in `settings` |
 | `/admin` | Nur Admins: Konten anlegen, Rollen ändern, Konten deaktivieren, Passwort zurücksetzen |
@@ -37,6 +37,7 @@ Das Schema liegt als Migrationen in `supabase/migrations/`:
 1. `…_schema_and_rls.sql`: Tabellen `profiles`, `cards`, `packs`, `settings`, Hilfsfunktion `current_app_role()`, alle Policies
 2. `…_storage_card_photos.sql`: privater Bucket `card-photos` (max. 2 MB, nur JPEG/PNG) samt Policies
 3. `…_seed_settings.sql`: Standardwerte (Serie mit 30 Karten, Kalkulation)
+4. `…_printer_profiles.sql`: Druckerprofile und RLS-Policies
 
 Anwenden mit der Supabase CLI:
 
@@ -93,12 +94,14 @@ Caddy holt das Zertifikat für `SITE_ADDRESS` automatisch. Dafür müssen Port 8
 
 ## Foto-Ablauf
 
-Beim Hochladen öffnet sich ein Zuschnitt-Dialog (Ziehen und Zoomen). Das Bild wird im Browser auf höchstens 800 px verkleinert, als JPEG kodiert und erst dann hochgeladen. Der Bucket ist privat, angezeigt wird über signierte URLs (1 Stunde gültig). Beim Ersetzen oder Löschen einer Karte wird die alte Datei entfernt.
+Beim Hochladen öffnet sich ein Zuschnitt-Dialog (Ziehen und Zoomen). Das Bild wird im Browser auf höchstens 800 px verkleinert, als JPEG kodiert und erst dann hochgeladen. Der sichtbare Fotoausschnitt muss mindestens 650 × 355 px erreichen (300 dpi); zu stark vergrößerte oder zu kleine Bilder werden beim Zuschnitt und zusätzlich vor dem PDF-Export abgelehnt. Der Bucket ist privat, angezeigt wird über signierte URLs (1 Stunde gültig). Beim Ersetzen oder Löschen einer Karte wird die alte Datei entfernt.
 
 ## Export
 
 - **Karte:** 630 × 880 px (10 px = 1 mm), der Einzelexport rendert mit Faktor 2.
-- **Druckbogen:** 2480 × 3508 px (A4 bei 300 dpi), Karten 744 × 1039 px (63 × 88 mm), zentriert, Schnittmarken in den Rändern an allen Schnittlinien. Standardmäßig ohne abgerundete Ecken, damit nach dem geraden Schneiden keine weißen Ecken bleiben. Optional einschaltbar.
+- **Druckbogen:** A4-PDFs werden serverseitig mit Playwright bei exakt 210 × 297 mm und ohne Seitenränder erzeugt. Die gemeinsame mm-Geometrie liegt in `src/lib/printLayout.ts`: 3 × 3 Karten à 63 × 88 mm, standardmäßig 3 mm Beschnittabstand, zentriert. Schnittmarken liegen mindestens 5 mm vom Papierrand entfernt. Text bleibt Vektor, lokale Barlow-Schriften werden eingebettet; Kartenfotos müssen mindestens 300 dpi erreichen.
+- **Duplexdruck:** Vorder- und Rückseite stehen abwechselnd im Duplex-PDF; zusätzlich lassen sich getrennte Vorder- und Rückseiten-PDFs für manuelles Wenden laden. Druckerprofile speichern Versatz, Skalierung, Wende-Kante und Beschnittabstand. Eine zweiseitige Kalibrierungsseite enthält neun Kreuze und ein mm-Lineal. Lokale Entwicklung benötigt einmalig `npx playwright install chromium`; das Docker-Image enthält Chromium samt Laufzeitbibliotheken.
+- **Druckwarteschlange:** Auf `/calculator` werden normale und Special-Karten pro Kartendesign gleichmäßig auf die erforderlichen Kopien verteilt. Kartentypen lassen sich im Karteneditor markieren. Die Warteschlange wird in `/sheets` übernommen und in Druckbögen mit bis zu neun Karten je Seite aufgeteilt.
 - **Pack:** 70 × 100 mm bei 300 dpi (826 × 1181 px).
 
 ## Tests
@@ -109,7 +112,7 @@ RLS-Tests: `supabase/tests/rls.sql` führt Abfragen als `anon`, Admin, Editor, V
 psql "$DATABASE_URL" -f supabase/tests/rls.sql
 ```
 
-Typprüfung: `npm run typecheck`.
+Typprüfung und Unit-Tests: `npm run typecheck` und `npm test`.
 
 ## Bekannte Grenzen
 

@@ -18,6 +18,7 @@ export interface Attack {
 }
 
 export interface CardData {
+  cardType: "normal" | "special";
   name: string;
   title: string;
   /** "Geduld", the HP equivalent */
@@ -62,10 +63,24 @@ export interface PackRow {
   updated_at: string;
 }
 
+export interface PrinterProfile {
+  id: string;
+  name: string;
+  back_offset_x_mm: number;
+  back_offset_y_mm: number;
+  back_scale_percent: number;
+  flip_edge: "long" | "short";
+  gap_mm: number;
+}
+
 export interface CalculatorSettings {
   students: number;
   packsPerStudent: number;
   cardsPerPack: number;
+  teachers: number;
+  totalPacks: number;
+  specialsPerTeacher: number;
+  reservePercent: number;
   cardsPerSheet: number;
   pricePerPack: number;
   sheetCost: number;

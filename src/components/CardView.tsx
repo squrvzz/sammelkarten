@@ -328,6 +328,7 @@ export default function CardView({ data: raw, photoUrl, rounded = true }: CardVi
           }}
         >
           <span>{d.illustrator ? `Illus. ${d.illustrator}` : ""}</span>
+          <span>{d.cardType === "special" ? "SPECIAL" : ""}</span>
           <span style={{ color: INK, fontWeight: 700 }}>{d.cardNumber}</span>
         </div>
       </div>

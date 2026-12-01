@@ -98,12 +98,14 @@ begin
   perform pg_temp.t('anon cannot read profiles', 'err:42501', null, 'anon', 'select * from public.profiles');
   perform pg_temp.t('anon cannot read packs',    'err:42501', null, 'anon', 'select * from public.packs');
   perform pg_temp.t('anon cannot read settings', 'err:42501', null, 'anon', 'select * from public.settings');
+  perform pg_temp.t('anon cannot read printer profiles', 'err:42501', null, 'anon', 'select * from public.printer_profiles');
   perform pg_temp.t('anon sees no photos',       'rows:0',    null, 'anon', $$select * from storage.objects where bucket_id = 'card-photos'$$);
   perform pg_temp.t('anon cannot call role helper', 'err:42501', null, 'anon', 'select public.current_app_role()');
 
   -- ------------------------------------------------------------ logged in but no profile
   perform pg_temp.t('no profile: no cards',    'rows:0',    n, 'authenticated', 'select * from public.cards');
   perform pg_temp.t('no profile: no settings', 'rows:0',    n, 'authenticated', 'select * from public.settings');
+  perform pg_temp.t('no profile: no printer profiles', 'rows:0', n, 'authenticated', 'select * from public.printer_profiles');
   perform pg_temp.t('no profile: no own profile row', 'rows:0', n, 'authenticated', 'select * from public.profiles');
   perform pg_temp.t('no profile: cannot insert card', 'err:42501', n, 'authenticated',
     format($$insert into public.cards (number, data, created_by) values (950, '{}', %L)$$, n));
@@ -123,6 +125,7 @@ begin
   perform pg_temp.t('viewer reads all cards',  'rows:' || (ncards + 3), v, 'authenticated', 'select * from public.cards');
   perform pg_temp.t('viewer reads packs',      'rows:' || (npacks + 2), v, 'authenticated', 'select * from public.packs');
   perform pg_temp.t('viewer reads settings',   'rows:' || nsettings,    v, 'authenticated', 'select * from public.settings');
+  perform pg_temp.t('viewer reads printer profiles', 'rows:0', v, 'authenticated', 'select * from public.printer_profiles');
   perform pg_temp.t('viewer sees only own profile', 'rows:1',           v, 'authenticated', 'select * from public.profiles');
   perform pg_temp.t('viewer cannot insert card', 'err:42501', v, 'authenticated',
     format($$insert into public.cards (number, data, created_by) values (952, '{}', %L)$$, v));
@@ -161,6 +164,8 @@ begin
     format($$insert into public.profiles (id, email, role) values (%L, 'n@test.invalid', 'editor')$$, n));
   perform pg_temp.t('editor writes settings', 'rows:1', e1, 'authenticated', $$update public.settings set value = value where key = 'calculator'$$);
   perform pg_temp.t('editor inserts setting', 'rows:1', e1, 'authenticated', $$insert into public.settings (key, value) values ('rls-test', '{}')$$);
+  perform pg_temp.t('editor inserts printer profile', 'rows:1', e1, 'authenticated',
+    $$insert into public.printer_profiles (name) values ('rls-test-printer')$$);
   perform pg_temp.t('editor cannot delete settings', 'rows:0', e1, 'authenticated', $$delete from public.settings where key = 'rls-test'$$);
   perform pg_temp.t('editor inserts own pack', 'rows:1', e1, 'authenticated',
     format($$insert into public.packs (name, created_by) values ('mine', %L)$$, e1));
@@ -181,6 +186,8 @@ begin
   perform pg_temp.t('admin deletes any card', 'rows:1', a, 'authenticated', $$delete from public.cards where number = 902$$);
   perform pg_temp.t('admin deletes any pack', 'rows:1', a, 'authenticated', $$delete from public.packs where name = 'renamed'$$);
   perform pg_temp.t('admin deletes settings', 'rows:1', a, 'authenticated', $$delete from public.settings where key = 'rls-test'$$);
+  perform pg_temp.t('admin deletes printer profile', 'rows:1', a, 'authenticated',
+    $$delete from public.printer_profiles where name = 'rls-test-printer'$$);
   perform pg_temp.t('admin deletes photo', 'rows:1', a, 'authenticated', $$delete from storage.objects where bucket_id = 'card-photos' and name = 'test/fixture.jpg'$$);
 
   -- ------------------------------------------------------------ report (always rolls back)
