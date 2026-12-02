@@ -26,7 +26,7 @@ begin
     return 'rows:' || cnt;
   exception when others then
     perform set_config('role', 'none', true);
-    return 'err:' || sqlstate;
+    return 'err:' || sqlstate || ':' || sqlerrm;
   end;
 end $$;
 
@@ -216,7 +216,11 @@ begin
     format(E'  - %s: expected %s, got %s', c.name, c.expect, coalesce(c.got, 'NULL')),
     E'\n' order by c.n
   )
-    into bad from cases c where c.got is distinct from c.expect;
+    into bad from cases c
+    where c.got is distinct from case
+      when c.got like 'err:%' then split_part(c.got, ':', 1) || ':' || split_part(c.got, ':', 2)
+      else c.got
+    end;
   if bad is null then
     raise exception 'RLS TESTS PASSED: %/% (fixtures rolled back)', total, total;
   else
