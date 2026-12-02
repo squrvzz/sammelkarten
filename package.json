@@ -8,6 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "postinstall": "playwright install chromium",
     "create-admin": "node scripts/create-admin.mjs"
   },
   "dependencies": {

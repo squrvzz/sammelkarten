@@ -1,10 +1,9 @@
 # syntax=docker/dockerfile:1
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 COPY package.json package-lock.json ./
 RUN npm ci
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN npx playwright install chromium
 
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
@@ -55,6 +54,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
+COPY --from=deps --chown=node:node /app/node_modules/playwright ./node_modules/playwright
+COPY --from=deps --chown=node:node /app/node_modules/playwright-core ./node_modules/playwright-core
 COPY --from=build --chown=node:node /app/node_modules/@fontsource ./node_modules/@fontsource
 COPY --from=deps --chown=node:node /ms-playwright /ms-playwright
 USER node

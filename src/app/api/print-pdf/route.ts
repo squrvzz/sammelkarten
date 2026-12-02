@@ -53,7 +53,13 @@ function parseProfile(value: unknown): Omit<PrinterProfile, "id"> | null {
 
 async function createPdf(url: string, cookieHeader: string) {
   const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-    || ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(existsSync);
+    || ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(existsSync)
+    || chromium.executablePath();
+  if (!existsSync(executablePath)) {
+    throw new Error(
+      `Chromium fehlt unter ${executablePath}. Browser-Installation ausführen: npx playwright install chromium`,
+    );
+  }
   const browser = await chromium.launch({
     headless: true,
     executablePath,
