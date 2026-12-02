@@ -9,6 +9,7 @@ import {
   PHOTO_MIN_PRINT_WIDTH,
 } from "@/lib/card";
 import { removePrintJob, readPrintFontFaces, writePrintJob, type PrintJob, type PrintJobPage } from "@/lib/printJobs";
+import { parseForwardedCookies } from "@/lib/printCookies";
 import { PRINT_LAYOUT } from "@/lib/printLayout";
 import type { PackData, PrinterProfile } from "@/lib/types";
 
@@ -65,18 +66,7 @@ async function createPdf(url: string, cookieHeader: string) {
     const context = await browser.newContext();
     const origin = new URL(url).origin;
     const secure = origin.startsWith("https:") || origin.startsWith("http://localhost") || origin.includes("127.0.0.1");
-    const cookies = cookieHeader.split(";").map((part) => part.trim()).filter(Boolean).map((part) => {
-      const separator = part.indexOf("=");
-      return {
-        name: part.slice(0, separator),
-        value: part.slice(separator + 1),
-        url: origin,
-        path: "/",
-        secure,
-        httpOnly: true,
-        sameSite: "Lax" as const,
-      };
-    }).filter((cookie) => cookie.name.length > 0);
+    const cookies = parseForwardedCookies(cookieHeader, origin, secure);
     if (cookies.length) await context.addCookies(cookies);
 
     const page = await context.newPage();
