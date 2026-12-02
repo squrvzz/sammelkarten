@@ -151,9 +151,9 @@ begin
   perform pg_temp.t('viewer cannot insert settings', 'err:42501', v, 'authenticated', $$insert into public.settings (key, value) values ('v', '{}')$$);
   perform pg_temp.t('viewer cannot promote itself', 'rows:0', v, 'authenticated',
     format($$update public.profiles set role = 'admin' where id = %L$$, v));
-  perform pg_temp.t('viewer can read photos (signed URLs)', 'rows:1', v, 'authenticated', $$select * from storage.objects where bucket_id = 'card-photos'$$);
+  perform pg_temp.t('viewer can read photos (signed URLs)', 'rows:1', v, 'authenticated', $$select * from storage.objects where bucket_id = 'card-photos' and name = 'test/fixture.jpg'$$);
   perform pg_temp.t('viewer cannot upload photo', 'err:42501', v, 'authenticated', $$insert into storage.objects (bucket_id, name) values ('card-photos', 'v/x.jpg')$$);
-  perform pg_temp.t('viewer cannot delete photo', 'rows:0', v, 'authenticated', $$delete from storage.objects where bucket_id = 'card-photos'$$);
+  perform pg_temp.t('viewer cannot delete photo', 'rows:0', v, 'authenticated', $$delete from storage.objects where bucket_id = 'card-photos' and name = 'test/fixture.jpg'$$);
 
   -- ------------------------------------------------------------ editor 1
   perform pg_temp.t('editor reads all cards', 'rows:' || (ncards + 3), e1, 'authenticated', 'select * from public.cards');

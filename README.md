@@ -39,6 +39,7 @@ Das Schema liegt als Migrationen in `supabase/migrations/`:
 3. `…_seed_settings.sql`: Standardwerte (Serie mit 30 Karten, Kalkulation)
 4. `…_printer_profiles.sql`: Druckerprofile und RLS-Policies
 5. `…_print_jobs.sql`: kurzlebige, eigentümergeschützte Druckaufträge für serverlose PDF-Erstellung
+6. `…_storage_delete_privilege.sql`: SQL-Berechtigung zum Löschen von Fotos, weiter durch die Storage-RLS-Policy eingeschränkt
 
 Anwenden mit der Supabase CLI:
 
