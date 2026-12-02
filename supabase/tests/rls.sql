@@ -212,8 +212,11 @@ begin
 
   -- ------------------------------------------------------------ report (always rolls back)
   select count(*) into total from cases;
-  select string_agg(format(E'  - %s: expected %s, got %s', name, expect, coalesce(got, 'NULL')), E'\n' order by n)
-    into bad from cases where got is distinct from expect;
+  select string_agg(
+    format(E'  - %s: expected %s, got %s', c.name, c.expect, coalesce(c.got, 'NULL')),
+    E'\n' order by c.n
+  )
+    into bad from cases c where c.got is distinct from c.expect;
   if bad is null then
     raise exception 'RLS TESTS PASSED: %/% (fixtures rolled back)', total, total;
   else
