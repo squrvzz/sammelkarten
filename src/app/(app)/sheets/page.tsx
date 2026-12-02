@@ -9,6 +9,7 @@ import ScaledBox from "@/components/ScaledBox";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import { CARD_H, CARD_W, defaultPack, formatCardNumber, normalizeCard } from "@/lib/card";
 import { downloadBlob } from "@/lib/export";
+import { expandPrintCopies } from "@/lib/printCopies";
 import { getBleedRect, getCardRect, mirrorIndex, PRINT_LAYOUT } from "@/lib/printLayout";
 import type { CardRow, PackData, PackRow, PrinterProfile } from "@/lib/types";
 
@@ -34,6 +35,7 @@ export default function SheetsPage() {
   const [profile, setProfile] = useState<PrinterProfile>(EMPTY_PROFILE);
   const [packId, setPackId] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+  const [copyCounts, setCopyCounts] = useState<Record<string, number>>({});
   const [queueIds, setQueueIds] = useState<string[] | null>(null);
   const [q, setQ] = useState("");
   const [rounded, setRounded] = useState(false);
@@ -81,10 +83,12 @@ export default function SheetsPage() {
 
   const urls = useSignedUrls((cards ?? []).map((c) => c.photo_path));
   const byId = useMemo(() => new Map((cards ?? []).map((c) => [c.id, c])), [cards]);
-  const chosen = selected.map((id) => byId.get(id)).filter(Boolean) as CardRow[];
+  const selectedCards = selected.map((id) => byId.get(id)).filter(Boolean) as CardRow[];
+  const chosen = expandPrintCopies(selectedCards, selected.map((id) => copyCounts[id] ?? 1));
+  const selectedCopyTotal = selected.reduce((total, id) => total + (copyCounts[id] ?? 1), 0);
   const queueCards = queueIds?.map((id) => byId.get(id)).filter(Boolean) as CardRow[] | undefined;
   const exportCards = queueIds ? queueCards ?? [] : chosen;
-  const previewCards = queueIds ? exportCards.slice(0, MAX) : chosen;
+  const previewCards = exportCards.slice(0, MAX);
   const backData: PackData = useMemo(() => {
     const p = packs.find((x) => x.id === packId);
     return { ...defaultPack(), ...(p?.data ?? {}) };
@@ -100,7 +104,34 @@ export default function SheetsPage() {
       localStorage.removeItem("lk-print-queue");
       setQueueIds(null);
     }
-    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= MAX ? s : [...s, id]));
+    if (selected.includes(id)) {
+      setSelected((current) => current.filter((item) => item !== id));
+      setCopyCounts((counts) => {
+        const next = { ...counts };
+        delete next[id];
+        return next;
+      });
+      return;
+    }
+    if (selectedCopyTotal >= MAX) return;
+    setSelected((current) => current.includes(id) ? current : [...current, id]);
+    setCopyCounts((counts) => ({ ...counts, [id]: 1 }));
+  }
+
+  function setCopies(id: string, value: number) {
+    const otherCopies = selectedCopyTotal - (copyCounts[id] ?? 1);
+    const maximum = Math.max(1, MAX - otherCopies);
+    const copies = Math.min(maximum, Math.max(1, Math.floor(value) || 1));
+    setCopyCounts((current) => ({ ...current, [id]: copies }));
+  }
+
+  function removeOneCopy(id: string) {
+    const copies = copyCounts[id] ?? 1;
+    if (copies <= 1) {
+      toggle(id);
+      return;
+    }
+    setCopyCounts((current) => ({ ...current, [id]: copies - 1 }));
   }
 
   async function run(job: Job) {
@@ -203,7 +234,7 @@ export default function SheetsPage() {
     <div className="space-y-4">
       <h1 className="font-display text-3xl font-extrabold uppercase">Druckbögen</h1>
       <p className="text-sm text-slate-600">
-        A4 hochkant, 3 × 3 Karten à 63 × 88 mm, zentriert, 300 dpi, mit dünnen Schnittmarken. Wähle bis zu {MAX} Karten.
+        A4 hochkant, 3 × 3 Karten à 63 × 88 mm, zentriert, 300 dpi, mit dünnen Schnittmarken. Wähle Karten und Kopien, insgesamt bis zu {MAX} pro Bogen.
       </p>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]">
@@ -212,15 +243,32 @@ export default function SheetsPage() {
           <ul className="grid max-h-[70vh] gap-2 overflow-auto sm:grid-cols-2">
             {list.map((c) => {
               const on = selected.includes(c.id);
-              const full = !on && selected.length >= MAX;
+              const full = !on && selectedCopyTotal >= MAX;
               return (
                 <li key={c.id}>
-                  <label className={`flex cursor-pointer items-center gap-3 rounded-lg border p-2 ${on ? "border-brand bg-blue-50" : "border-slate-200 bg-white"} ${full ? "opacity-50" : ""}`}>
-                    <input type="checkbox" checked={on} disabled={full} onChange={() => toggle(c.id)} className="h-5 w-5" />
-                    <span className="font-semibold">{formatCardNumber(c.number, 30).split("/")[0]}</span>
-                    <span className="truncate">{c.data.name || "Ohne Name"}</span>
-                    <span className="ml-auto truncate text-sm text-slate-500">{c.data.subject}</span>
-                  </label>
+                  <div className={`flex items-center gap-3 rounded-lg border p-2 ${on ? "border-brand bg-blue-50" : "border-slate-200 bg-white"} ${full ? "opacity-50" : ""}`}>
+                    <input id={`print-card-${c.id}`} type="checkbox" checked={on} disabled={full} onChange={() => toggle(c.id)} className="h-5 w-5" />
+                    <label htmlFor={`print-card-${c.id}`} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                      <span className="font-semibold">{formatCardNumber(c.number, 30).split("/")[0]}</span>
+                      <span className="truncate">{c.data.name || "Ohne Name"}</span>
+                      <span className="ml-auto truncate text-sm text-slate-500">{c.data.subject}</span>
+                    </label>
+                    {on && (
+                      <label className="flex shrink-0 items-center gap-1 text-xs">
+                        Kopien
+                        <input
+                          type="number"
+                          aria-label={`Kopien für ${c.data.name || "Karte"}`}
+                          min={1}
+                          max={MAX - (selectedCopyTotal - (copyCounts[c.id] ?? 1))}
+                          step={1}
+                          value={copyCounts[c.id] ?? 1}
+                          onChange={(event) => setCopies(c.id, Number(event.target.value))}
+                          className="w-16 rounded border border-slate-300 bg-white px-2 py-1 text-sm"
+                        />
+                      </label>
+                    )}
+                  </div>
                 </li>
               );
             })}
@@ -246,7 +294,7 @@ export default function SheetsPage() {
                   Warteschlange leeren
                 </button>
               )}
-              {!queueIds && selected.length > 0 && <button className="text-sm underline" onClick={() => setSelected([])}>Leeren</button>}
+              {!queueIds && selected.length > 0 && <button className="text-sm underline" onClick={() => { setSelected([]); setCopyCounts({}); }}>Leeren</button>}
             </div>
             <div
               className="relative mx-auto overflow-hidden border border-slate-300 bg-white shadow-inner"
@@ -259,7 +307,7 @@ export default function SheetsPage() {
                     <button
                       key={`${card.id}-${i}`}
                       type="button"
-                      onClick={() => toggle(card.id)}
+                      onClick={() => queueIds ? toggle(card.id) : removeOneCopy(card.id)}
                       className="absolute overflow-hidden"
                       style={{
                         left: `${bleed.xMm / PRINT_LAYOUT.pageWidthMm * 100}%`,
