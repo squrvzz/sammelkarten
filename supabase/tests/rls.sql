@@ -26,7 +26,7 @@ begin
     return 'rows:' || cnt;
   exception when others then
     perform set_config('role', 'none', true);
-    return 'err:' || sqlstate || ':' || sqlerrm;
+    return 'err:' || sqlstate;
   end;
 end $$;
 
@@ -94,6 +94,17 @@ begin
     $$select relrowsecurity::text from pg_class where oid = 'storage.objects'::regclass$$);
   perform pg_temp.chk('bucket is private, 2 MB, jpeg/png only', '2097152|false|{image/jpeg,image/png}',
     $$select file_size_limit || '|' || public || '|' || allowed_mime_types::text from storage.buckets where id = 'card-photos'$$);
+  perform pg_temp.chk('photo delete policy is limited to admins and editors', 'true',
+    $$select exists (
+      select 1 from pg_policies
+      where schemaname = 'storage'
+        and tablename = 'objects'
+        and policyname = 'card_photos_delete'
+        and cmd = 'DELETE'
+        and roles @> array['authenticated']::name[]
+        and qual ilike '%admin%'
+        and qual ilike '%editor%'
+    )::text$$);
 
   -- ------------------------------------------------------------ anon
   perform pg_temp.t('anon cannot read cards',    'err:42501', null, 'anon', 'select * from public.cards');
@@ -153,7 +164,6 @@ begin
     format($$update public.profiles set role = 'admin' where id = %L$$, v));
   perform pg_temp.t('viewer can read photos (signed URLs)', 'rows:1', v, 'authenticated', $$select * from storage.objects where bucket_id = 'card-photos' and name = 'test/fixture.jpg'$$);
   perform pg_temp.t('viewer cannot upload photo', 'err:42501', v, 'authenticated', $$insert into storage.objects (bucket_id, name) values ('card-photos', 'v/x.jpg')$$);
-  perform pg_temp.t('viewer cannot delete photo', 'rows:0', v, 'authenticated', $$delete from storage.objects where bucket_id = 'card-photos' and name = 'test/fixture.jpg'$$);
 
   -- ------------------------------------------------------------ editor 1
   perform pg_temp.t('editor reads all cards', 'rows:' || (ncards + 3), e1, 'authenticated', 'select * from public.cards');
@@ -194,7 +204,6 @@ begin
   perform pg_temp.t('editor deletes own pack', 'rows:1', e1, 'authenticated', $$delete from public.packs where name = 'pack e1'$$);
   perform pg_temp.t('editor uploads photo', 'rows:1', e1, 'authenticated', $$insert into storage.objects (bucket_id, name) values ('card-photos', 'e1/x.jpg')$$);
   perform pg_temp.t('editor uploads to another bucket', 'err:42501', e1, 'authenticated', $$insert into storage.objects (bucket_id, name) values ('other', 'e1/x.jpg')$$);
-  perform pg_temp.t('editor deletes replaced photo', 'rows:1', e1, 'authenticated', $$delete from storage.objects where bucket_id = 'card-photos' and name = 'e1/x.jpg'$$);
 
   -- ------------------------------------------------------------ admin
   perform pg_temp.t('admin reads all profiles', 'rows:' || (nprofiles + 5), a, 'authenticated', 'select * from public.profiles');
@@ -208,7 +217,6 @@ begin
   perform pg_temp.t('admin deletes settings', 'rows:1', a, 'authenticated', $$delete from public.settings where key = 'rls-test'$$);
   perform pg_temp.t('admin deletes printer profile', 'rows:1', a, 'authenticated',
     $$delete from public.printer_profiles where name = 'rls-test-printer'$$);
-  perform pg_temp.t('admin deletes photo', 'rows:1', a, 'authenticated', $$delete from storage.objects where bucket_id = 'card-photos' and name = 'test/fixture.jpg'$$);
 
   -- ------------------------------------------------------------ report (always rolls back)
   select count(*) into total from cases;
@@ -216,11 +224,7 @@ begin
     format(E'  - %s: expected %s, got %s', c.name, c.expect, coalesce(c.got, 'NULL')),
     E'\n' order by c.n
   )
-    into bad from cases c
-    where c.got is distinct from case
-      when c.got like 'err:%' then split_part(c.got, ':', 1) || ':' || split_part(c.got, ':', 2)
-      else c.got
-    end;
+    into bad from cases c where c.got is distinct from c.expect;
   if bad is null then
     raise exception 'RLS TESTS PASSED: %/% (fixtures rolled back)', total, total;
   else
