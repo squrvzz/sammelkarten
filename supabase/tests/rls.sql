@@ -2,10 +2,8 @@
 -- deactivated editor, user without profile) and compares the outcome with what the
 -- policies promise.
 --
--- Everything happens inside one DO block that ALWAYS ends with an exception, so all
--- fixtures are rolled back and nothing is left behind. The exception message is the report:
---   RLS TESTS PASSED: n/n          -> all good
---   RLS TESTS FAILED: ...          -> lists the failing cases (name, expected, got)
+-- The test body runs in a subtransaction so fixtures are rolled back. Success is a NOTICE;
+-- failures remain SQL errors and list the failing cases (name, expected, got).
 --
 -- Run:  psql "$DATABASE_URL" -f supabase/tests/rls.sql      (or paste into the SQL editor)
 
@@ -56,6 +54,7 @@ declare
   ncards int; npacks int; nprofiles int; nsettings int;
   bad text; total int;
 begin
+  begin
   select count(*) into ncards from public.cards;
   select count(*) into npacks from public.packs;
   select count(*) into nprofiles from public.profiles;
@@ -226,9 +225,15 @@ begin
   )
     into bad from cases c where c.got is distinct from c.expect;
   if bad is null then
-    raise exception 'RLS TESTS PASSED: %/% (fixtures rolled back)', total, total;
+    raise exception using
+      errcode = 'ZX001',
+      message = format('RLS TESTS PASSED: %/% (fixtures rolled back)', total, total);
   else
     raise exception E'RLS TESTS FAILED:\n%', bad;
   end if;
+  exception
+    when sqlstate 'ZX001' then
+      raise notice '%', sqlerrm;
+  end;
 end
 $test$;
