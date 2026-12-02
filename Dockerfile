@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 COPY package.json package-lock.json ./
 RUN npm ci
 
@@ -22,8 +21,7 @@ WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
-    HOSTNAME=0.0.0.0 \
-    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+    HOSTNAME=0.0.0.0
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libasound2 \
     libatk-bridge2.0-0 \
@@ -54,10 +52,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
-COPY --from=deps --chown=node:node /app/node_modules/playwright ./node_modules/playwright
-COPY --from=deps --chown=node:node /app/node_modules/playwright-core ./node_modules/playwright-core
 COPY --from=build --chown=node:node /app/node_modules/@fontsource ./node_modules/@fontsource
-COPY --from=deps --chown=node:node /ms-playwright /ms-playwright
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

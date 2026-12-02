@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
-import { chromium } from "playwright";
+import chromiumBinary from "@sparticuz/chromium";
+import { chromium } from "playwright-core";
 import { createClient } from "@/lib/supabase/server";
 import {
   defaultPack,
@@ -52,18 +53,13 @@ function parseProfile(value: unknown): Omit<PrinterProfile, "id"> | null {
 }
 
 async function createPdf(url: string, cookieHeader: string) {
-  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-    || ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(existsSync)
-    || chromium.executablePath();
-  if (!existsSync(executablePath)) {
-    throw new Error(
-      `Chromium fehlt unter ${executablePath}. Browser-Installation ausführen: npx playwright install chromium`,
-    );
-  }
+  const systemExecutable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+    || ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(existsSync);
+  const executablePath = systemExecutable || await chromiumBinary.executablePath();
   const browser = await chromium.launch({
     headless: true,
     executablePath,
-    args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    args: systemExecutable ? ["--no-sandbox", "--disable-setuid-sandbox"] : chromiumBinary.args,
   });
   try {
     const context = await browser.newContext();
