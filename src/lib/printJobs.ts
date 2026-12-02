@@ -44,6 +44,15 @@ export async function readPrintFontFaces() {
 }
 
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const missingPrintJobsTableMessage =
+  "Die Druckauftrags-Tabelle fehlt. Bitte die Supabase-Migration 20261202000001_print_jobs.sql anwenden.";
+
+function printJobsError(message: string, error: { code?: string; message: string }) {
+  if (error.code === "42P01" || error.code === "PGRST205") {
+    return new Error(missingPrintJobsTableMessage);
+  }
+  return new Error(`${message}: ${error.message}`);
+}
 
 export async function writePrintJob(supabase: SupabaseClient, job: PrintJob) {
   const expiredBefore = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -51,14 +60,14 @@ export async function writePrintJob(supabase: SupabaseClient, job: PrintJob) {
     .from("print_jobs")
     .delete()
     .lt("created_at", expiredBefore);
-  if (cleanupError) throw new Error(`Abgelaufene Druckaufträge konnten nicht entfernt werden: ${cleanupError.message}`);
+  if (cleanupError) throw printJobsError("Abgelaufene Druckaufträge konnten nicht entfernt werden", cleanupError);
 
   const { data, error } = await supabase
     .from("print_jobs")
     .insert({ owner_id: job.ownerId, job })
     .select("id")
     .single();
-  if (error) throw new Error(`Druckauftrag konnte nicht gespeichert werden: ${error.message}`);
+  if (error) throw printJobsError("Druckauftrag konnte nicht gespeichert werden", error);
   return data.id as string;
 }
 
@@ -69,12 +78,12 @@ export async function readPrintJob(supabase: SupabaseClient, id: string): Promis
     .select("job")
     .eq("id", id)
     .maybeSingle();
-  if (error) throw new Error(`Druckauftrag konnte nicht geladen werden: ${error.message}`);
+  if (error) throw printJobsError("Druckauftrag konnte nicht geladen werden", error);
   return (data?.job as PrintJob | undefined) ?? null;
 }
 
 export async function removePrintJob(supabase: SupabaseClient, id: string) {
   if (!validId.test(id)) return;
   const { error } = await supabase.from("print_jobs").delete().eq("id", id);
-  if (error) throw new Error(`Druckauftrag konnte nicht entfernt werden: ${error.message}`);
+  if (error) throw printJobsError("Druckauftrag konnte nicht entfernt werden", error);
 }

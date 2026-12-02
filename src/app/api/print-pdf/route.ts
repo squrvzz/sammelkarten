@@ -220,6 +220,12 @@ export async function POST(request: Request) {
       error: error instanceof Error ? error.message : "PDF-Erstellung fehlgeschlagen.",
     }, { status: 500 });
   } finally {
-    if (jobId) await removePrintJob(supabase, jobId);
+    if (jobId) {
+      try {
+        await removePrintJob(supabase, jobId);
+      } catch (error) {
+        console.error("Druckauftrag konnte nach dem Export nicht entfernt werden:", error);
+      }
+    }
   }
 }
