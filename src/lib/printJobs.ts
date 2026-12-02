@@ -27,14 +27,14 @@ export interface PrintJob {
 
 export async function readPrintFontFaces() {
   const definitions = [
-    ["Barlow", 400, "barlow/barlow-latin-400-normal.woff2"],
-    ["Barlow", 400, "barlow/barlow-latin-400-italic.woff2", "italic"],
-    ["Barlow", 500, "barlow/barlow-latin-500-normal.woff2"],
-    ["Barlow", 600, "barlow/barlow-latin-600-normal.woff2"],
-    ["Barlow", 700, "barlow/barlow-latin-700-normal.woff2"],
-    ["Barlow Condensed", 600, "barlow-condensed/barlow-condensed-latin-600-normal.woff2"],
-    ["Barlow Condensed", 700, "barlow-condensed/barlow-condensed-latin-700-normal.woff2"],
-    ["Barlow Condensed", 800, "barlow-condensed/barlow-condensed-latin-800-normal.woff2"],
+    ["Barlow", 400, "barlow/files/barlow-latin-400-normal.woff2"],
+    ["Barlow", 400, "barlow/files/barlow-latin-400-italic.woff2", "italic"],
+    ["Barlow", 500, "barlow/files/barlow-latin-500-normal.woff2"],
+    ["Barlow", 600, "barlow/files/barlow-latin-600-normal.woff2"],
+    ["Barlow", 700, "barlow/files/barlow-latin-700-normal.woff2"],
+    ["Barlow Condensed", 600, "barlow-condensed/files/barlow-condensed-latin-600-normal.woff2"],
+    ["Barlow Condensed", 700, "barlow-condensed/files/barlow-condensed-latin-700-normal.woff2"],
+    ["Barlow Condensed", 800, "barlow-condensed/files/barlow-condensed-latin-800-normal.woff2"],
   ] as const;
   const faces = await Promise.all(definitions.map(async ([family, weight, file, style = "normal"]) => {
     const bytes = await readFile(join(process.cwd(), "node_modules/@fontsource", file));
