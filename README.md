@@ -38,6 +38,7 @@ Das Schema liegt als Migrationen in `supabase/migrations/`:
 2. `…_storage_card_photos.sql`: privater Bucket `card-photos` (max. 2 MB, nur JPEG/PNG) samt Policies
 3. `…_seed_settings.sql`: Standardwerte (Serie mit 30 Karten, Kalkulation)
 4. `…_printer_profiles.sql`: Druckerprofile und RLS-Policies
+5. `…_print_jobs.sql`: kurzlebige, eigentümergeschützte Druckaufträge für serverlose PDF-Erstellung
 
 Anwenden mit der Supabase CLI:
 

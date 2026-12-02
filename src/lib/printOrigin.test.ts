@@ -18,6 +18,14 @@ describe("resolvePrintRenderOrigin", () => {
     )).toBe("http://print.internal:3000");
   });
 
+  it("uses the incoming Vercel domain when one is available", () => {
+    expect(resolvePrintRenderOrigin(
+      "https://cards.example.com/api/print-pdf",
+      undefined,
+      "cards-git-main-school.vercel.app",
+    )).toBe("https://cards.example.com");
+  });
+
   it("uses the incoming request origin for local deployments", () => {
     expect(resolvePrintRenderOrigin("http://localhost:3000/api/print-pdf")).toBe("http://localhost:3000");
   });

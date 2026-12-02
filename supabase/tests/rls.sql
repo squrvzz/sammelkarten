@@ -80,6 +80,8 @@ begin
     (902, '{"name":"E2 Karte"}', e2),
     (903, '{"name":"Admin Karte"}', a);
   insert into public.packs (name, created_by) values ('pack e1', e1), ('pack e2', e2);
+  insert into public.print_jobs (id, owner_id, job)
+    values ('00000000-0000-4000-8000-000000000001', e1, '{}');
   insert into storage.objects (bucket_id, name) values ('card-photos', 'test/fixture.jpg');
 
   -- ------------------------------------------------------------ structure
@@ -110,6 +112,7 @@ begin
   perform pg_temp.t('no profile: cannot insert card', 'err:42501', n, 'authenticated',
     format($$insert into public.cards (number, data, created_by) values (950, '{}', %L)$$, n));
   perform pg_temp.t('no profile: no photos',   'rows:0',    n, 'authenticated', $$select * from storage.objects where bucket_id = 'card-photos'$$);
+  perform pg_temp.t('no profile: no print jobs', 'rows:0', n, 'authenticated', $$select * from public.print_jobs$$);
   perform pg_temp.t('no profile: cannot make itself admin', 'err:42501', n, 'authenticated',
     format($$insert into public.profiles (id, email, role) values (%L, 'x@test.invalid', 'admin')$$, n));
 
@@ -120,12 +123,21 @@ begin
   perform pg_temp.t('deactivated: cannot update', 'rows:0', d, 'authenticated', $$update public.cards set data = '{}' where number = 901$$);
   perform pg_temp.t('deactivated: cannot delete', 'rows:0', d, 'authenticated', $$delete from public.cards where number = 901$$);
   perform pg_temp.t('deactivated: no photos',     'rows:0', d, 'authenticated', $$select * from storage.objects where bucket_id = 'card-photos'$$);
+  perform pg_temp.t('deactivated: no print jobs', 'rows:0', d, 'authenticated', $$select * from public.print_jobs$$);
 
   -- ------------------------------------------------------------ viewer
   perform pg_temp.t('viewer reads all cards',  'rows:' || (ncards + 3), v, 'authenticated', 'select * from public.cards');
   perform pg_temp.t('viewer reads packs',      'rows:' || (npacks + 2), v, 'authenticated', 'select * from public.packs');
   perform pg_temp.t('viewer reads settings',   'rows:' || nsettings,    v, 'authenticated', 'select * from public.settings');
   perform pg_temp.t('viewer reads printer profiles', 'rows:0', v, 'authenticated', 'select * from public.printer_profiles');
+  perform pg_temp.t('viewer cannot read another user print job', 'rows:0', v, 'authenticated',
+    $$select * from public.print_jobs where owner_id = '00000000-0000-0000-0000-0000000000e1'$$);
+  perform pg_temp.t('viewer inserts own print job', 'rows:1', v, 'authenticated',
+    format($$insert into public.print_jobs (owner_id, job) values (%L, '{}')$$, v));
+  perform pg_temp.t('viewer reads own print job', 'rows:1', v, 'authenticated',
+    format($$select * from public.print_jobs where owner_id = %L$$, v));
+  perform pg_temp.t('viewer deletes own print job', 'rows:1', v, 'authenticated',
+    format($$delete from public.print_jobs where owner_id = %L$$, v));
   perform pg_temp.t('viewer sees only own profile', 'rows:1',           v, 'authenticated', 'select * from public.profiles');
   perform pg_temp.t('viewer cannot insert card', 'err:42501', v, 'authenticated',
     format($$insert into public.cards (number, data, created_by) values (952, '{}', %L)$$, v));
@@ -146,6 +158,14 @@ begin
   -- ------------------------------------------------------------ editor 1
   perform pg_temp.t('editor reads all cards', 'rows:' || (ncards + 3), e1, 'authenticated', 'select * from public.cards');
   perform pg_temp.t('editor sees only own profile', 'rows:1', e1, 'authenticated', 'select * from public.profiles');
+  perform pg_temp.t('editor reads own print job', 'rows:1', e1, 'authenticated',
+    format($$select * from public.print_jobs where owner_id = %L$$, e1));
+  perform pg_temp.t('another editor cannot read print job', 'rows:0', e2, 'authenticated',
+    format($$select * from public.print_jobs where owner_id = %L$$, e1));
+  perform pg_temp.t('editor inserts own print job', 'rows:1', e1, 'authenticated',
+    format($$insert into public.print_jobs (owner_id, job) values (%L, '{}')$$, e1));
+  perform pg_temp.t('editor deletes own print job', 'rows:2', e1, 'authenticated',
+    format($$delete from public.print_jobs where owner_id = %L$$, e1));
   perform pg_temp.t('editor inserts own card', 'rows:1', e1, 'authenticated',
     format($$insert into public.cards (number, data, created_by) values (904, '{}', %L)$$, e1));
   perform pg_temp.t('editor cannot insert card as someone else', 'err:42501', e1, 'authenticated',

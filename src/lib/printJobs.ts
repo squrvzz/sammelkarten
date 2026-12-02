@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CardData, PackData, PrinterProfile } from "./types";
 import type { FlipEdge } from "./printLayout";
 
@@ -43,31 +43,38 @@ export async function readPrintFontFaces() {
   return faces.join("\n");
 }
 
-const jobDirectory = join("/tmp", "sammelkarten-print-jobs");
 const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export async function writePrintJob(job: PrintJob) {
-  const id = randomUUID();
-  await mkdir(jobDirectory, { recursive: true, mode: 0o700 });
-  await writeFile(join(jobDirectory, `${id}.json`), JSON.stringify(job), { flag: "wx", mode: 0o600 });
-  return id;
+export async function writePrintJob(supabase: SupabaseClient, job: PrintJob) {
+  const expiredBefore = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { error: cleanupError } = await supabase
+    .from("print_jobs")
+    .delete()
+    .lt("created_at", expiredBefore);
+  if (cleanupError) throw new Error(`Abgelaufene Druckaufträge konnten nicht entfernt werden: ${cleanupError.message}`);
+
+  const { data, error } = await supabase
+    .from("print_jobs")
+    .insert({ owner_id: job.ownerId, job })
+    .select("id")
+    .single();
+  if (error) throw new Error(`Druckauftrag konnte nicht gespeichert werden: ${error.message}`);
+  return data.id as string;
 }
 
-export async function readPrintJob(id: string): Promise<PrintJob | null> {
+export async function readPrintJob(supabase: SupabaseClient, id: string): Promise<PrintJob | null> {
   if (!validId.test(id)) return null;
-  try {
-    return JSON.parse(await readFile(join(jobDirectory, `${id}.json`), "utf8")) as PrintJob;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw error;
-  }
+  const { data, error } = await supabase
+    .from("print_jobs")
+    .select("job")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(`Druckauftrag konnte nicht geladen werden: ${error.message}`);
+  return (data?.job as PrintJob | undefined) ?? null;
 }
 
-export async function removePrintJob(id: string) {
+export async function removePrintJob(supabase: SupabaseClient, id: string) {
   if (!validId.test(id)) return;
-  try {
-    await unlink(join(jobDirectory, `${id}.json`));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
+  const { error } = await supabase.from("print_jobs").delete().eq("id", id);
+  if (error) throw new Error(`Druckauftrag konnte nicht entfernt werden: ${error.message}`);
 }

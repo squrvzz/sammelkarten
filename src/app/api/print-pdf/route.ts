@@ -73,7 +73,12 @@ async function createPdf(url: string, cookieHeader: string) {
     const page = await context.newPage();
     const response = await page.goto(url, { waitUntil: "networkidle" });
     if (!response?.ok() || !page.url().includes("/print-document")) {
-      throw new Error("Druckvorlage konnte nicht geladen werden.");
+      const status = response?.status();
+      console.error("Druckvorlage konnte nicht geladen werden:", {
+        status: status ?? null,
+        path: new URL(page.url()).pathname,
+      });
+      throw new Error(`Druckvorlage konnte nicht geladen werden${status ? ` (HTTP ${status})` : ""}.`);
     }
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -193,7 +198,7 @@ export async function POST(request: Request) {
       rounded: !!body.rounded,
       cropMarks: body.cropMarks !== false,
     };
-    jobId = await writePrintJob(printJob);
+    jobId = await writePrintJob(supabase, printJob);
 
     const origin = resolvePrintRenderOrigin(
       request.url,
@@ -215,6 +220,6 @@ export async function POST(request: Request) {
       error: error instanceof Error ? error.message : "PDF-Erstellung fehlgeschlagen.",
     }, { status: 500 });
   } finally {
-    if (jobId) await removePrintJob(jobId);
+    if (jobId) await removePrintJob(supabase, jobId);
   }
 }

@@ -21,7 +21,7 @@ export default async function PrintDocumentPage({
     .maybeSingle();
   if (!profile?.active) redirect("/login");
 
-  const job = token ? await readPrintJob(token) : null;
+  const job = token ? await readPrintJob(supabase, token) : null;
   if (!job || job.ownerId !== auth.user.id) notFound();
 
   return <PrintDocument job={job} fontFaces={await readPrintFontFaces()} />;
