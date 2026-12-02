@@ -373,9 +373,6 @@ export default function BuilderClient() {
                 <h2 className="font-bold sm:col-span-2">Attacke {i + 1}</h2>
                 <Field label="Name"><input className="input" maxLength={24} value={a.name} onChange={(e) => patchAttack(i, { name: e.target.value })} /></Field>
                 <Field label="Schaden"><input className="input" maxLength={6} value={a.damage} onChange={(e) => patchAttack(i, { damage: e.target.value })} /></Field>
-                <Field label="Beschreibung" className="sm:col-span-2">
-                  <textarea className="input" rows={2} maxLength={90} value={a.description} onChange={(e) => patchAttack(i, { description: e.target.value })} />
-                </Field>
                 <div className="sm:col-span-2">
                   <label>Kosten (Punkte)</label>
                   <div className="mt-1 flex gap-2" role="radiogroup" aria-label={`Kosten Attacke ${i + 1}`}>
@@ -397,10 +394,9 @@ export default function BuilderClient() {
             );
           })}
 
-          <section className="card-panel grid gap-3 sm:grid-cols-3">
+          <section className="card-panel grid gap-3 sm:grid-cols-2">
             <Field label="Schwäche"><input className="input" maxLength={16} value={data.weakness} onChange={(e) => patch({ weakness: e.target.value })} /></Field>
             <Field label="Resistenz"><input className="input" maxLength={16} value={data.resistance} onChange={(e) => patch({ resistance: e.target.value })} /></Field>
-            <Field label="Rückzug"><input className="input" maxLength={16} value={data.retreat} onChange={(e) => patch({ retreat: e.target.value })} /></Field>
           </section>
 
           <section className="card-panel grid gap-3 sm:grid-cols-2">

@@ -13,7 +13,10 @@
 
 @layer base {
   html { color-scheme: light; }
-  body { @apply bg-slate-100 font-sans text-ink antialiased; }
+  body {
+    @apply bg-slate-100 text-ink antialiased;
+    font-family: var(--font-barlow), system-ui, sans-serif;
+  }
   label { @apply block text-sm font-semibold text-slate-700; }
 }
 

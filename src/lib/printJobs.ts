@@ -29,6 +29,7 @@ export async function readPrintFontFaces() {
   const definitions = [
     ["Barlow", 400, "barlow/barlow-latin-400-normal.woff2"],
     ["Barlow", 400, "barlow/barlow-latin-400-italic.woff2", "italic"],
+    ["Barlow", 500, "barlow/barlow-latin-500-normal.woff2"],
     ["Barlow", 600, "barlow/barlow-latin-600-normal.woff2"],
     ["Barlow", 700, "barlow/barlow-latin-700-normal.woff2"],
     ["Barlow Condensed", 600, "barlow-condensed/barlow-condensed-latin-600-normal.woff2"],
