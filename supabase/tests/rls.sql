@@ -227,7 +227,7 @@ begin
   if bad is null then
     raise exception using
       errcode = 'ZX001',
-      message = format('RLS TESTS PASSED: %/% (fixtures rolled back)', total, total);
+      message = format('RLS TESTS PASSED: %s/%s (fixtures rolled back)', total, total);
   else
     raise exception E'RLS TESTS FAILED:\n%', bad;
   end if;
