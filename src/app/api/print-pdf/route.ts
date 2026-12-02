@@ -10,6 +10,7 @@ import {
 } from "@/lib/card";
 import { removePrintJob, readPrintFontFaces, writePrintJob, type PrintJob, type PrintJobPage } from "@/lib/printJobs";
 import { parseForwardedCookies } from "@/lib/printCookies";
+import { resolvePrintRenderOrigin } from "@/lib/printOrigin";
 import { PRINT_LAYOUT } from "@/lib/printLayout";
 import type { PackData, PrinterProfile } from "@/lib/types";
 
@@ -194,7 +195,11 @@ export async function POST(request: Request) {
     };
     jobId = await writePrintJob(printJob);
 
-    const origin = process.env.PRINT_RENDER_ORIGIN ?? `http://localhost:${process.env.PORT ?? 3000}`;
+    const origin = resolvePrintRenderOrigin(
+      request.url,
+      process.env.PRINT_RENDER_ORIGIN,
+      process.env.VERCEL_URL,
+    );
     const pdf = await createPdf(`${origin}/print-document?token=${encodeURIComponent(jobId)}`, request.headers.get("cookie") ?? "");
     const filename = mode === "calibration" ? "drucker-kalibrierung.pdf" : `lehrerkarten-${mode}.pdf`;
     return new Response(new Uint8Array(pdf), {
