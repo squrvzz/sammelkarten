@@ -43,7 +43,9 @@ export default function CardView({ data: raw, photoUrl }: CardViewProps) {
       illustrator={data.illustrator}
       number={data.cardNumber}
       accent={data.accent || "#3b5bdb"}
-      fontScalePercent={data.fontScalePercent}
+      nameFontScalePercent={data.nameFontScalePercent}
+      attackFontScalePercents={[data.attack1FontScalePercent, data.attack2FontScalePercent]}
+      defenseFontScalePercents={[data.weaknessFontScalePercent, data.resistanceFontScalePercent]}
     />
   );
 }

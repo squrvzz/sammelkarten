@@ -68,6 +68,35 @@ function Field({ label, children, className }: { label: string; children: React.
   );
 }
 
+function FontScaleControl({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div>
+      <label htmlFor={id}>{label}: {value}%</label>
+      <input
+        id={id}
+        type="range"
+        className="mt-2 w-full accent-brand"
+        min={70}
+        max={130}
+        step={1}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+      <div className="flex justify-between text-xs text-slate-500"><span>70%</span><span>100%</span><span>130%</span></div>
+    </div>
+  );
+}
+
 export default function BuilderClient() {
   const router = useRouter();
   const params = useSearchParams();
@@ -334,6 +363,7 @@ export default function BuilderClient() {
         <fieldset disabled={ro} className="space-y-5">
           <section className="card-panel grid gap-3 sm:grid-cols-2">
             <Field label="Name *"><input className="input" required maxLength={40} value={data.name} onChange={(e) => patch({ name: e.target.value })} /></Field>
+            <FontScaleControl id="name-font-scale" label="Schriftgröße Name" value={data.nameFontScalePercent} onChange={(value) => patch({ nameFontScalePercent: value })} />
             <Field label="Titel"><input className="input" maxLength={30} value={data.title} onChange={(e) => patch({ title: e.target.value })} /></Field>
             <Field label="Kartentyp">
               <select className="input" value={data.cardType} onChange={(e) => patch({ cardType: e.target.value as CardData["cardType"] })}>
@@ -373,6 +403,12 @@ export default function BuilderClient() {
                 <h2 className="font-bold sm:col-span-2">Attacke {i + 1}</h2>
                 <Field label="Name"><input className="input" maxLength={24} value={a.name} onChange={(e) => patchAttack(i, { name: e.target.value })} /></Field>
                 <Field label="Schaden"><input className="input" maxLength={6} value={a.damage} onChange={(e) => patchAttack(i, { damage: e.target.value })} /></Field>
+                <FontScaleControl
+                  id={`attack-${i + 1}-font-scale`}
+                  label={`Schriftgröße Attacke ${i + 1}`}
+                  value={i === 0 ? data.attack1FontScalePercent : data.attack2FontScalePercent}
+                  onChange={(value) => patch(i === 0 ? { attack1FontScalePercent: value } : { attack2FontScalePercent: value })}
+                />
                 <div className="sm:col-span-2">
                   <label>Kosten (Punkte)</label>
                   <div className="mt-1 flex gap-2" role="radiogroup" aria-label={`Kosten Attacke ${i + 1}`}>
@@ -395,26 +431,18 @@ export default function BuilderClient() {
           })}
 
           <section className="card-panel grid gap-3 sm:grid-cols-2">
-            <Field label="Schwäche"><input className="input" maxLength={16} value={data.weakness} onChange={(e) => patch({ weakness: e.target.value })} /></Field>
-            <Field label="Resistenz"><input className="input" maxLength={16} value={data.resistance} onChange={(e) => patch({ resistance: e.target.value })} /></Field>
+            <div className="space-y-3">
+              <Field label="Schwäche"><input className="input" maxLength={16} value={data.weakness} onChange={(e) => patch({ weakness: e.target.value })} /></Field>
+              <FontScaleControl id="weakness-font-scale" label="Schriftgröße Schwäche" value={data.weaknessFontScalePercent} onChange={(value) => patch({ weaknessFontScalePercent: value })} />
+            </div>
+            <div className="space-y-3">
+              <Field label="Resistenz"><input className="input" maxLength={16} value={data.resistance} onChange={(e) => patch({ resistance: e.target.value })} /></Field>
+              <FontScaleControl id="resistance-font-scale" label="Schriftgröße Resistenz" value={data.resistanceFontScalePercent} onChange={(value) => patch({ resistanceFontScalePercent: value })} />
+            </div>
           </section>
 
           <section className="card-panel grid gap-3 sm:grid-cols-2">
             <Field label="Illustrator"><input className="input" maxLength={30} value={data.illustrator} onChange={(e) => patch({ illustrator: e.target.value })} /></Field>
-            <div>
-              <label htmlFor="font-scale">Schriftgröße: {data.fontScalePercent}%</label>
-              <input
-                id="font-scale"
-                type="range"
-                className="mt-2 w-full accent-brand"
-                min={80}
-                max={120}
-                step={1}
-                value={data.fontScalePercent}
-                onChange={(e) => patch({ fontScalePercent: Number(e.target.value) })}
-              />
-              <div className="flex justify-between text-xs text-slate-500"><span>80%</span><span>100%</span><span>120%</span></div>
-            </div>
             <div>
               <label htmlFor="accent">Akzentfarbe</label>
               <div className="mt-1 flex items-center gap-2">

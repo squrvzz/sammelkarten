@@ -40,7 +40,11 @@ export function defaultCard(number = 1, total = DEFAULT_TOTAL): CardData {
     cardNumber: formatCardNumber(number, total),
     illustrator: "",
     accent: "#3b5bdb",
-    fontScalePercent: 100,
+    nameFontScalePercent: 100,
+    attack1FontScalePercent: 100,
+    attack2FontScalePercent: 100,
+    weaknessFontScalePercent: 100,
+    resistanceFontScalePercent: 100,
   };
 }
 
@@ -92,10 +96,21 @@ export function normalizeCard(d: Partial<CardData> | null | undefined): CardData
     ...emptyAttack(),
     ...(x.attacks?.[i] ?? {}),
   })) as CardData["attacks"];
-  const fontScalePercent = Number.isFinite(x.fontScalePercent)
-    ? Math.max(80, Math.min(120, x.fontScalePercent!))
-    : base.fontScalePercent;
-  return { ...base, ...x, fontScalePercent, attacks };
+  const normalizeFontScale = (value: number | undefined) => Number.isFinite(value)
+    ? Math.max(70, Math.min(130, value!))
+    : Number.isFinite(x.fontScalePercent)
+      ? Math.max(70, Math.min(130, x.fontScalePercent!))
+      : 100;
+  return {
+    ...base,
+    ...x,
+    nameFontScalePercent: normalizeFontScale(x.nameFontScalePercent),
+    attack1FontScalePercent: normalizeFontScale(x.attack1FontScalePercent),
+    attack2FontScalePercent: normalizeFontScale(x.attack2FontScalePercent),
+    weaknessFontScalePercent: normalizeFontScale(x.weaknessFontScalePercent),
+    resistanceFontScalePercent: normalizeFontScale(x.resistanceFontScalePercent),
+    attacks,
+  };
 }
 
 export function clampCost(n: number): 1 | 2 | 3 {

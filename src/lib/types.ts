@@ -34,7 +34,13 @@ export interface CardData {
   cardNumber: string;
   illustrator: string;
   accent: string;
-  fontScalePercent: number;
+  nameFontScalePercent: number;
+  attack1FontScalePercent: number;
+  attack2FontScalePercent: number;
+  weaknessFontScalePercent: number;
+  resistanceFontScalePercent: number;
+  /** @deprecated Legacy global size, read only when normalizing older card data. */
+  fontScalePercent?: number;
 }
 
 export interface CardRow {

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import CardView from "./CardView";
-import { defaultCard } from "../lib/card";
+import { defaultCard, normalizeCard } from "../lib/card";
 
 describe("CardView", () => {
   it("maps existing card data to CardFront without rendering retired fields", () => {
@@ -43,11 +43,31 @@ describe("CardView", () => {
     expect(markup).not.toContain("Auch nicht anzeigen");
   });
 
-  it("scales all card text from the saved font size setting", () => {
+  it("scales each card field independently", () => {
     const data = defaultCard();
-    data.fontScalePercent = 120;
+    data.nameFontScalePercent = 110;
+    data.attack1FontScalePercent = 120;
+    data.attack2FontScalePercent = 90;
+    data.weaknessFontScalePercent = 80;
+    data.resistanceFontScalePercent = 130;
+    data.attacks[0].name = "Lernen";
+    data.attacks[1].name = "Lesen";
+    data.weakness = "Kaffee";
+    data.resistance = "Montag";
     const markup = renderToStaticMarkup(createElement(CardView, { data }));
-    expect(markup).toContain("font-size:24px");
+    expect(markup).toContain("font-size:55px");
+    expect(markup).toContain("font-size:28.8px");
     expect(markup).toContain("font-size:21.6px");
+    expect(markup).toContain("font-size:14.4px");
+    expect(markup).toContain("font-size:23.4px");
+  });
+
+  it("maps legacy global font size onto cards without field-specific settings", () => {
+    const data = normalizeCard({ fontScalePercent: 115 });
+    expect(data.nameFontScalePercent).toBe(115);
+    expect(data.attack1FontScalePercent).toBe(115);
+    expect(data.attack2FontScalePercent).toBe(115);
+    expect(data.weaknessFontScalePercent).toBe(115);
+    expect(data.resistanceFontScalePercent).toBe(115);
   });
 });

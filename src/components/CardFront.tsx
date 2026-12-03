@@ -16,7 +16,9 @@ export type CardProps = {
   illustrator: string;
   number: string;          // z. B. "001/030"
   accent?: string;         // Farbe für Offensiv und Σ
-  fontScalePercent?: number;
+  nameFontScalePercent?: number;
+  attackFontScalePercents?: [number, number];
+  defenseFontScalePercents?: [number, number];
   widthPx?: number;        // Anzeigebreite, Höhe folgt (Standard 630)
 };
 
@@ -32,8 +34,10 @@ const box = (bg: string): CSSProperties => ({
 export function CardFront(p: CardProps) {
   const accent = p.accent ?? "#0f766e";
   const scale = (p.widthPx ?? 630) / 630;
-  const fontScale = Math.max(80, Math.min(120, p.fontScalePercent ?? 100)) / 100;
-  const fontSize = (size: number) => Math.round(size * fontScale * 100) / 100;
+  const fontSize = (size: number, scalePercent = 100) =>
+    Math.round(size * Math.max(70, Math.min(130, scalePercent))) / 100;
+  const attackFontScale = (index: number) => p.attackFontScalePercents?.[index] ?? 100;
+  const defenseFontScale = (index: number) => p.defenseFontScalePercents?.[index] ?? 100;
   const num: CSSProperties = {
     alignSelf: "flex-end", fontFamily: COND, fontWeight: 800, fontSize: fontSize(42), lineHeight: 0.9,
   };
@@ -74,7 +78,7 @@ export function CardFront(p: CardProps) {
                 {p.role}
               </div>
               <div style={{
-                fontFamily: COND, fontWeight: 800, fontSize: fontSize(nameSize), lineHeight: 1, color: INK,
+                fontFamily: COND, fontWeight: 800, fontSize: fontSize(nameSize, p.nameFontScalePercent), lineHeight: 1, color: INK,
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>
                 {p.name}
@@ -127,10 +131,10 @@ export function CardFront(p: CardProps) {
             <div>
               <div style={head}>DEFENSIV</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {p.defense.map((d) => (
+                {p.defense.map((d, index) => (
                   <div key={d.label} style={box(INK)}>
-                    <div style={{ fontWeight: 600, fontSize: fontSize(18), lineHeight: 1 }}>{d.label}</div>
-                    <div style={num}>{d.value}</div>
+                    <div style={{ fontWeight: 600, fontSize: fontSize(18, defenseFontScale(index)), lineHeight: 1 }}>{d.label}</div>
+                    <div style={{ ...num, fontSize: fontSize(42, defenseFontScale(index)) }}>{d.value}</div>
                   </div>
                 ))}
               </div>
@@ -138,10 +142,10 @@ export function CardFront(p: CardProps) {
             <div>
               <div style={{ ...head, textAlign: "right" }}>OFFENSIV</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {[p.attacks[0], p.attacks[1]].map((a) => (
+                {[p.attacks[0], p.attacks[1]].map((a, index) => (
                   <div key={a.name} style={box(accent)}>
-                    <div style={{ fontFamily: COND, fontWeight: 700, fontSize: fontSize(24), lineHeight: 1 }}>{a.name}</div>
-                    <div style={num}>{a.damage}</div>
+                    <div style={{ fontFamily: COND, fontWeight: 700, fontSize: fontSize(24, attackFontScale(index)), lineHeight: 1 }}>{a.name}</div>
+                    <div style={{ ...num, fontSize: fontSize(42, attackFontScale(index)) }}>{a.damage}</div>
                   </div>
                 ))}
               </div>
