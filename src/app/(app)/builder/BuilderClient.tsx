@@ -17,6 +17,7 @@ import {
   clampCost,
   defaultCard,
   formatCardNumber,
+  maxCardTextLength,
   normalizeCard,
   parseCardNumber,
 } from "@/lib/card";
@@ -361,8 +362,13 @@ export default function BuilderClient() {
         )}
 
         <fieldset disabled={ro} className="space-y-5">
+          <p className="text-sm text-slate-600">
+            Schrift verkleinern erlaubt mehr Zeichen für Name, Attacken, Schwäche und Resistenz.
+          </p>
           <section className="card-panel grid gap-3 sm:grid-cols-2">
-            <Field label="Name *"><input className="input" required maxLength={40} value={data.name} onChange={(e) => patch({ name: e.target.value })} /></Field>
+            <Field label={`Name * (bis ${maxCardTextLength(40, data.nameFontScalePercent)} Zeichen)`}>
+              <input className="input" required maxLength={maxCardTextLength(40, data.nameFontScalePercent)} value={data.name} onChange={(e) => patch({ name: e.target.value })} />
+            </Field>
             <FontScaleControl id="name-font-scale" label="Schriftgröße Name" value={data.nameFontScalePercent} onChange={(value) => patch({ nameFontScalePercent: value })} />
             <Field label="Titel"><input className="input" maxLength={30} value={data.title} onChange={(e) => patch({ title: e.target.value })} /></Field>
             <Field label="Kartentyp">
@@ -401,7 +407,14 @@ export default function BuilderClient() {
             return (
               <section key={i} className="card-panel grid gap-3 sm:grid-cols-[1fr_120px]">
                 <h2 className="font-bold sm:col-span-2">Attacke {i + 1}</h2>
-                <Field label="Name"><input className="input" maxLength={24} value={a.name} onChange={(e) => patchAttack(i, { name: e.target.value })} /></Field>
+                <Field label={`Name (bis ${maxCardTextLength(24, i === 0 ? data.attack1FontScalePercent : data.attack2FontScalePercent)} Zeichen)`}>
+                  <input
+                    className="input"
+                    maxLength={maxCardTextLength(24, i === 0 ? data.attack1FontScalePercent : data.attack2FontScalePercent)}
+                    value={a.name}
+                    onChange={(e) => patchAttack(i, { name: e.target.value })}
+                  />
+                </Field>
                 <Field label="Schaden"><input className="input" maxLength={6} value={a.damage} onChange={(e) => patchAttack(i, { damage: e.target.value })} /></Field>
                 <FontScaleControl
                   id={`attack-${i + 1}-font-scale`}
@@ -432,11 +445,15 @@ export default function BuilderClient() {
 
           <section className="card-panel grid gap-3 sm:grid-cols-2">
             <div className="space-y-3">
-              <Field label="Schwäche"><input className="input" maxLength={16} value={data.weakness} onChange={(e) => patch({ weakness: e.target.value })} /></Field>
+              <Field label={`Schwäche (bis ${maxCardTextLength(16, data.weaknessFontScalePercent)} Zeichen)`}>
+                <input className="input" maxLength={maxCardTextLength(16, data.weaknessFontScalePercent)} value={data.weakness} onChange={(e) => patch({ weakness: e.target.value })} />
+              </Field>
               <FontScaleControl id="weakness-font-scale" label="Schriftgröße Schwäche" value={data.weaknessFontScalePercent} onChange={(value) => patch({ weaknessFontScalePercent: value })} />
             </div>
             <div className="space-y-3">
-              <Field label="Resistenz"><input className="input" maxLength={16} value={data.resistance} onChange={(e) => patch({ resistance: e.target.value })} /></Field>
+              <Field label={`Resistenz (bis ${maxCardTextLength(16, data.resistanceFontScalePercent)} Zeichen)`}>
+                <input className="input" maxLength={maxCardTextLength(16, data.resistanceFontScalePercent)} value={data.resistance} onChange={(e) => patch({ resistance: e.target.value })} />
+              </Field>
               <FontScaleControl id="resistance-font-scale" label="Schriftgröße Resistenz" value={data.resistanceFontScalePercent} onChange={(value) => patch({ resistanceFontScalePercent: value })} />
             </div>
           </section>

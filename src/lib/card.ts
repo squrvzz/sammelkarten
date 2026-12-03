@@ -17,6 +17,11 @@ export const PHOTO_MIN_PRINT_HEIGHT = Math.ceil((PHOTO_H / PX_PER_MM / 25.4) * P
 
 export const DEFAULT_TOTAL = 30;
 
+export function maxCardTextLength(baseLength: number, fontScalePercent: number): number {
+  const scale = Math.max(70, Math.min(130, fontScalePercent));
+  return Math.ceil((baseLength * 100) / scale);
+}
+
 export const emptyAttack = () => ({
   name: "",
   description: "",
