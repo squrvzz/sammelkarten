@@ -34,6 +34,7 @@ export interface CardData {
   cardNumber: string;
   illustrator: string;
   accent: string;
+  fontScalePercent: number;
 }
 
 export interface CardRow {

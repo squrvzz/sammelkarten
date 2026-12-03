@@ -40,6 +40,7 @@ export function defaultCard(number = 1, total = DEFAULT_TOTAL): CardData {
     cardNumber: formatCardNumber(number, total),
     illustrator: "",
     accent: "#3b5bdb",
+    fontScalePercent: 100,
   };
 }
 
@@ -91,7 +92,10 @@ export function normalizeCard(d: Partial<CardData> | null | undefined): CardData
     ...emptyAttack(),
     ...(x.attacks?.[i] ?? {}),
   })) as CardData["attacks"];
-  return { ...base, ...x, attacks };
+  const fontScalePercent = Number.isFinite(x.fontScalePercent)
+    ? Math.max(80, Math.min(120, x.fontScalePercent!))
+    : base.fontScalePercent;
+  return { ...base, ...x, fontScalePercent, attacks };
 }
 
 export function clampCost(n: number): 1 | 2 | 3 {

@@ -402,6 +402,20 @@ export default function BuilderClient() {
           <section className="card-panel grid gap-3 sm:grid-cols-2">
             <Field label="Illustrator"><input className="input" maxLength={30} value={data.illustrator} onChange={(e) => patch({ illustrator: e.target.value })} /></Field>
             <div>
+              <label htmlFor="font-scale">Schriftgröße: {data.fontScalePercent}%</label>
+              <input
+                id="font-scale"
+                type="range"
+                className="mt-2 w-full accent-brand"
+                min={80}
+                max={120}
+                step={1}
+                value={data.fontScalePercent}
+                onChange={(e) => patch({ fontScalePercent: Number(e.target.value) })}
+              />
+              <div className="flex justify-between text-xs text-slate-500"><span>80%</span><span>100%</span><span>120%</span></div>
+            </div>
+            <div>
               <label htmlFor="accent">Akzentfarbe</label>
               <div className="mt-1 flex items-center gap-2">
                 <input id="accent" type="color" className="h-10 w-14 cursor-pointer rounded border border-slate-300" value={data.accent} onChange={(e) => patch({ accent: e.target.value })} />

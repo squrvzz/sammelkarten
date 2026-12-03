@@ -42,4 +42,12 @@ describe("CardView", () => {
     expect(markup).not.toContain("Nicht anzeigen");
     expect(markup).not.toContain("Auch nicht anzeigen");
   });
+
+  it("scales all card text from the saved font size setting", () => {
+    const data = defaultCard();
+    data.fontScalePercent = 120;
+    const markup = renderToStaticMarkup(createElement(CardView, { data }));
+    expect(markup).toContain("font-size:24px");
+    expect(markup).toContain("font-size:21.6px");
+  });
 });

@@ -16,6 +16,7 @@ export type CardProps = {
   illustrator: string;
   number: string;          // z. B. "001/030"
   accent?: string;         // Farbe für Offensiv und Σ
+  fontScalePercent?: number;
   widthPx?: number;        // Anzeigebreite, Höhe folgt (Standard 630)
 };
 
@@ -28,17 +29,18 @@ const box = (bg: string): CSSProperties => ({
   background: bg, display: "flex", flexDirection: "column",
   justifyContent: "space-between", color: "#fff",
 });
-const num: CSSProperties = {
-  alignSelf: "flex-end", fontFamily: COND, fontWeight: 800, fontSize: 42, lineHeight: 0.9,
-};
-const head: CSSProperties = {
-  fontFamily: COND, fontWeight: 700, fontSize: 16, letterSpacing: "0.18em",
-  color: MUTED, marginBottom: 6,
-};
-
 export function CardFront(p: CardProps) {
   const accent = p.accent ?? "#0f766e";
   const scale = (p.widthPx ?? 630) / 630;
+  const fontScale = Math.max(80, Math.min(120, p.fontScalePercent ?? 100)) / 100;
+  const fontSize = (size: number) => Math.round(size * fontScale * 100) / 100;
+  const num: CSSProperties = {
+    alignSelf: "flex-end", fontFamily: COND, fontWeight: 800, fontSize: fontSize(42), lineHeight: 0.9,
+  };
+  const head: CSSProperties = {
+    fontFamily: COND, fontWeight: 700, fontSize: fontSize(16), letterSpacing: "0.18em",
+    color: MUTED, marginBottom: 6,
+  };
   const nameSize = Math.max(20, Math.min(50, 350 / (Math.max(1, p.name.length) * 0.47)));
   return (
     <div style={{ width: 630 * scale, height: 880 * scale }}>
@@ -68,11 +70,11 @@ export function CardFront(p: CardProps) {
           {/* Kopf */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12 }}>
             <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
-              <div style={{ fontFamily: COND, fontWeight: 700, fontSize: 20, letterSpacing: "0.14em", color: MUTED }}>
+              <div style={{ fontFamily: COND, fontWeight: 700, fontSize: fontSize(20), letterSpacing: "0.14em", color: MUTED }}>
                 {p.role}
               </div>
               <div style={{
-                fontFamily: COND, fontWeight: 800, fontSize: nameSize, lineHeight: 1, color: INK,
+                fontFamily: COND, fontWeight: 800, fontSize: fontSize(nameSize), lineHeight: 1, color: INK,
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>
                 {p.name}
@@ -80,8 +82,8 @@ export function CardFront(p: CardProps) {
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-                <div style={{ fontFamily: COND, fontWeight: 700, fontSize: 20, color: MUTED }}>GEDULD</div>
-                <div style={{ fontFamily: COND, fontWeight: 800, fontSize: 50, lineHeight: 1, color: INK }}>
+                <div style={{ fontFamily: COND, fontWeight: 700, fontSize: fontSize(20), color: MUTED }}>GEDULD</div>
+                <div style={{ fontFamily: COND, fontWeight: 800, fontSize: fontSize(50), lineHeight: 1, color: INK }}>
                   {p.patience}
                 </div>
               </div>
@@ -89,7 +91,7 @@ export function CardFront(p: CardProps) {
                 style={{
                   width: 48, height: 48, borderRadius: "50%", background: accent, color: "#fff",
                   display: "flex", alignItems: "center", justifyContent: "center",
-                  fontFamily: COND, fontWeight: 800, fontSize: 30,
+                  fontFamily: COND, fontWeight: 800, fontSize: fontSize(30),
                 }}
               >
                 Σ
@@ -116,7 +118,7 @@ export function CardFront(p: CardProps) {
           </div>
 
           {/* Info */}
-          <div style={{ background: "#e4dcc6", borderRadius: 6, padding: "6px 12px", textAlign: "center", fontWeight: 600, fontSize: 18, color: "#2b3a37" }}>
+          <div style={{ background: "#e4dcc6", borderRadius: 6, padding: "6px 12px", textAlign: "center", fontWeight: 600, fontSize: fontSize(18), color: "#2b3a37" }}>
             {p.info}
           </div>
 
@@ -127,7 +129,7 @@ export function CardFront(p: CardProps) {
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {p.defense.map((d) => (
                   <div key={d.label} style={box(INK)}>
-                    <div style={{ fontWeight: 600, fontSize: 18, lineHeight: 1 }}>{d.label}</div>
+                    <div style={{ fontWeight: 600, fontSize: fontSize(18), lineHeight: 1 }}>{d.label}</div>
                     <div style={num}>{d.value}</div>
                   </div>
                 ))}
@@ -138,7 +140,7 @@ export function CardFront(p: CardProps) {
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {[p.attacks[0], p.attacks[1]].map((a) => (
                   <div key={a.name} style={box(accent)}>
-                    <div style={{ fontFamily: COND, fontWeight: 700, fontSize: 24, lineHeight: 1 }}>{a.name}</div>
+                    <div style={{ fontFamily: COND, fontWeight: 700, fontSize: fontSize(24), lineHeight: 1 }}>{a.name}</div>
                     <div style={num}>{a.damage}</div>
                   </div>
                 ))}
@@ -147,7 +149,7 @@ export function CardFront(p: CardProps) {
           </div>
 
           {/* Fuß */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontWeight: 600, fontSize: 16, color: MUTED }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontWeight: 600, fontSize: fontSize(16), color: MUTED }}>
             <div>Illustration: {p.illustrator}</div>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
