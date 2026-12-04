@@ -116,7 +116,7 @@ export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontF
         .print-page { box-sizing: border-box; position: relative; width: ${PRINT_LAYOUT.pageWidthMm}mm; height: ${PRINT_LAYOUT.pageHeightMm}mm; overflow: hidden; break-inside: avoid; page-break-inside: avoid; break-after: page; page-break-after: always; }
         .print-page:last-child { break-after: auto; page-break-after: auto; }
         .print-art { position: absolute; overflow: hidden; }
-        .print-design { position: absolute; left: 0; top: 0; width: ${CARD_W}px; height: ${CARD_H}px; transform-origin: top left; }
+        .print-design { position: relative; left: 0; top: 0; width: ${CARD_W}px; height: ${CARD_H}px; transform-origin: top left; }
         .cut-mark { position: absolute; display: block; box-sizing: border-box; }
         .calibration-cross { position: absolute; width: 4mm; border-top: .25mm solid #111; }
         .calibration-cross-vertical { width: 0; height: 4mm; border-top: 0; border-left: .25mm solid #111; }
