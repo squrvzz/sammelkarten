@@ -5,7 +5,6 @@ import { createClient } from "@/lib/supabase/server";
 import {
   defaultPack,
   normalizeCard,
-  PHOTO_MIN_PRINT_DPI,
 } from "@/lib/card";
 import { removePrintJob, readPrintFontFaces, writePrintJob, type PrintJob, type PrintJobPage } from "@/lib/printJobs";
 import { parseForwardedCookies } from "@/lib/printCookies";
@@ -86,24 +85,6 @@ async function createPdf(url: string, cookieHeader: string) {
       await document.fonts.ready;
       await Promise.all(Array.from(document.images, (image) => image.decode()));
     });
-    const lowResolutionPhotos = await page.evaluate(
-      (minimumDpi) => Array.from(document.images).filter((image) => {
-        const bounds = image.getBoundingClientRect();
-        if (!bounds.width || !bounds.height) return false;
-        const fit = Math.min(bounds.width / image.naturalWidth, bounds.height / image.naturalHeight);
-        const displayedWidth = image.naturalWidth * fit;
-        const displayedHeight = image.naturalHeight * fit;
-        const dpiX = image.naturalWidth * 96 / (displayedWidth * 25.4);
-        const dpiY = image.naturalHeight * 96 / (displayedHeight * 25.4);
-        return dpiX < minimumDpi || dpiY < minimumDpi;
-      }).length,
-      PHOTO_MIN_PRINT_DPI,
-    );
-    if (lowResolutionPhotos > 0) {
-      throw new Error(
-        `${lowResolutionPhotos} Foto(s) haben an ihrer tatsächlichen Druckgröße weniger als ${PHOTO_MIN_PRINT_DPI} dpi. Bitte eine höhere Auflösung verwenden.`,
-      );
-    }
     return await page.pdf({
       format: "A4",
       preferCSSPageSize: true,
