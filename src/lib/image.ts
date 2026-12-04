@@ -32,6 +32,14 @@ export function containScale(iw: number, ih: number, frameW: number, frameH: num
   return Math.min(frameW / iw, frameH / ih);
 }
 
+export function getFittedOutputSize(width: number, height: number, maxSide = MAX_PHOTO_SIDE) {
+  const scale = Math.min(1, maxSide / Math.max(width, height));
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
 export function clampCrop(c: Crop, iw: number, ih: number, frameW: number, frameH: number): Crop {
   const s = coverScale(iw, ih, frameW, frameH) * c.zoom;
   const halfW = frameW / (2 * s);
@@ -55,29 +63,13 @@ export async function cropToJpeg(
   const ctx = canvas.getContext("2d")!;
 
   if (fitWholeImage) {
-    const outputScale = Math.min(1, MAX_PHOTO_SIDE / Math.max(frameW, frameH));
-    const outW = Math.max(1, Math.round(frameW * outputScale));
-    const outH = Math.max(1, Math.round(frameH * outputScale));
-    const fit = containScale(bmp.width, bmp.height, frameW, frameH);
-    const drawW = bmp.width * fit;
-    const drawH = bmp.height * fit;
-    const minimumSourceWidth = (drawW / frameW) * PHOTO_MIN_PRINT_WIDTH;
-    const minimumSourceHeight = (drawH / frameH) * PHOTO_MIN_PRINT_HEIGHT;
-    if (bmp.width < minimumSourceWidth || bmp.height < minimumSourceHeight) {
-      throw new Error(
-        `Für mindestens ${PHOTO_MIN_PRINT_DPI} dpi ist dieser Bildausschnitt zu klein. Bitte ein Bild mit höherer Auflösung verwenden.`,
-      );
-    }
-
-    canvas.width = outW;
-    canvas.height = outH;
+    const output = getFittedOutputSize(bmp.width, bmp.height);
+    canvas.width = output.width;
+    canvas.height = output.height;
     ctx.imageSmoothingQuality = "high";
     ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, outW, outH);
-    const outputFit = containScale(bmp.width, bmp.height, outW, outH);
-    const outputW = bmp.width * outputFit;
-    const outputH = bmp.height * outputFit;
-    ctx.drawImage(bmp, (outW - outputW) / 2, (outH - outputH) / 2, outputW, outputH);
+    ctx.fillRect(0, 0, output.width, output.height);
+    ctx.drawImage(bmp, 0, 0, output.width, output.height);
     return await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Bild konnte nicht verarbeitet werden"))), "image/jpeg", 0.88),
     );

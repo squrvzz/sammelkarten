@@ -106,20 +106,38 @@ export function CardFront(p: CardProps) {
           {/* Foto */}
           <div
             style={{
-              flex: "0 0 auto", minHeight: 0, aspectRatio: "550 / 300", padding: 6,
-              borderRadius: 10, display: "flex",
+              flex: 1, minHeight: 240, padding: 6, borderRadius: 10, display: "flex",
               background:
                 "linear-gradient(135deg, #e8eef0 0%, #9fb1b6 30%, #f4f7f8 50%, #8da0a6 70%, #e8eef0 100%)",
             }}
           >
             <div
               style={{
-                flex: 1, borderRadius: 5,
+                position: "relative", flex: 1, minWidth: 0, borderRadius: 5,
+                overflow: "hidden",
                 background: p.photoUrl
-                  ? `url(${p.photoUrl}) center/contain no-repeat`
+                  ? "#9fb1b6"
                   : "repeating-linear-gradient(135deg, #cfe8e2 0px, #cfe8e2 16px, #bfe0d8 16px, #bfe0d8 32px)",
               }}
-            />
+            >
+              {p.photoUrl && (
+                <>
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute", inset: -12,
+                      background: `url(${p.photoUrl}) center/cover no-repeat`,
+                      filter: "blur(12px)", transform: "scale(1.05)", opacity: 0.7,
+                    }}
+                  />
+                  <img
+                    src={p.photoUrl}
+                    alt=""
+                    style={{ position: "relative", width: "100%", height: "100%", objectFit: "contain" }}
+                  />
+                </>
+              )}
+            </div>
           </div>
 
           {/* Info */}
