@@ -378,11 +378,11 @@ export default function BuilderClient() {
               </select>
             </Field>
             <Field label="Geduld (HP)"><input className="input" type="number" min={0} max={999} value={data.geduld} onChange={(e) => patch({ geduld: Math.max(0, parseInt(e.target.value || "0", 10)) })} /></Field>
-            <Field label="Fach">
-              <input className="input" list="subjects" maxLength={24} value={data.subject} onChange={(e) => patch({ subject: e.target.value })} />
+            <Field label="Fach (bis 40 Zeichen)">
+              <input className="input" list="subjects" maxLength={40} value={data.subject} onChange={(e) => patch({ subject: e.target.value })} />
               <datalist id="subjects">{SUBJECT_SUGGESTIONS.map((s) => <option key={s} value={s} />)}</datalist>
             </Field>
-            <Field label="Raum"><input className="input" maxLength={16} value={data.room} onChange={(e) => patch({ room: e.target.value })} /></Field>
+            <Field label="Klasse / Raum (bis 32 Zeichen)"><input className="input" maxLength={32} value={data.room} onChange={(e) => patch({ room: e.target.value })} /></Field>
             <Field label={`Kartennummer (z. B. ${formatCardNumber(1, total)})`}>
               <input
                 className={`input ${numberOk ? "" : "border-red-400"}`}
