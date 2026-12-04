@@ -39,6 +39,8 @@ describe("CardView", () => {
     expect(markup).toContain("Montag");
     expect(markup).toContain("A. Künstlerin");
     expect(markup).toContain("004/020");
+    expect(markup).toContain("aspect-ratio:550 / 300");
+    expect(markup).toContain("center/contain no-repeat");
     expect(markup).not.toContain("Nicht anzeigen");
     expect(markup).not.toContain("Auch nicht anzeigen");
   });

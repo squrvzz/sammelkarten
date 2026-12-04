@@ -106,7 +106,8 @@ export function CardFront(p: CardProps) {
           {/* Foto */}
           <div
             style={{
-              flex: 1, minHeight: 240, padding: 6, borderRadius: 10, display: "flex",
+              flex: "0 0 auto", minHeight: 0, aspectRatio: "550 / 300", padding: 6,
+              borderRadius: 10, display: "flex",
               background:
                 "linear-gradient(135deg, #e8eef0 0%, #9fb1b6 30%, #f4f7f8 50%, #8da0a6 70%, #e8eef0 100%)",
             }}
@@ -115,7 +116,7 @@ export function CardFront(p: CardProps) {
               style={{
                 flex: 1, borderRadius: 5,
                 background: p.photoUrl
-                  ? `url(${p.photoUrl}) center/cover no-repeat`
+                  ? `url(${p.photoUrl}) center/contain no-repeat`
                   : "repeating-linear-gradient(135deg, #cfe8e2 0px, #cfe8e2 16px, #bfe0d8 16px, #bfe0d8 32px)",
               }}
             />
