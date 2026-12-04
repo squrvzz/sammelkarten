@@ -112,8 +112,8 @@ export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontF
         @page { size: ${PRINT_LAYOUT.pageWidthMm}mm ${PRINT_LAYOUT.pageHeightMm}mm; margin: 0; }
         html, body { margin: 0 !important; padding: 0 !important; width: ${PRINT_LAYOUT.pageWidthMm}mm; background: #fff; }
         body { font-family: Barlow, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .print-document { width: ${PRINT_LAYOUT.pageWidthMm}mm; margin: 0; padding: 0; }
-        .print-page { position: relative; width: ${PRINT_LAYOUT.pageWidthMm}mm; height: ${PRINT_LAYOUT.pageHeightMm}mm; overflow: hidden; break-after: page; page-break-after: always; }
+        .print-document { display: block; width: ${PRINT_LAYOUT.pageWidthMm}mm; margin: 0; padding: 0; }
+        .print-page { box-sizing: border-box; position: relative; width: ${PRINT_LAYOUT.pageWidthMm}mm; height: ${PRINT_LAYOUT.pageHeightMm}mm; overflow: hidden; break-inside: avoid; page-break-inside: avoid; break-after: page; page-break-after: always; }
         .print-page:last-child { break-after: auto; page-break-after: auto; }
         .print-art { position: absolute; overflow: hidden; }
         .print-design { position: absolute; left: 0; top: 0; width: ${CARD_W}px; height: ${CARD_H}px; transform-origin: top left; }

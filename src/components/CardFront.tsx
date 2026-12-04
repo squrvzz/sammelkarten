@@ -158,7 +158,8 @@ export function CardFront(p: CardProps) {
           {/* Info */}
           <div style={{
             background: isSpecial ? "linear-gradient(90deg, #e5c76d, #fff2bd, #dfbc56)" : "#e4dcc6",
-            borderRadius: 6, padding: "6px 12px", textAlign: "center",
+            minWidth: 0, borderRadius: 6, padding: "6px 12px", textAlign: "center",
+            overflowWrap: "anywhere", lineHeight: 1.15,
             fontWeight: 600, fontSize: fontSize(18), color: isSpecial ? "#573b08" : "#2b3a37",
           }}>
             {p.info}

@@ -41,6 +41,7 @@ describe("CardView", () => {
     expect(markup).toContain("004/020");
     expect(markup).toContain("object-fit:contain");
     expect(markup).toContain("max-height:100%");
+    expect(markup).toContain("overflow-wrap:anywhere");
     expect(markup).toContain("border:6px solid #dce5e7");
     expect(markup).not.toContain("blur(");
     expect(markup).not.toContain("Nicht anzeigen");
