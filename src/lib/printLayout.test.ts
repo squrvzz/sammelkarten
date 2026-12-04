@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyBackTransformMm,
   getCardRect,
   getCutMarks,
   getPrintGrid,
@@ -10,6 +11,11 @@ import {
 } from "./printLayout";
 
 describe("print layout geometry", () => {
+  it("applies millimeter offsets and scale around the card anchor", () => {
+    expect(applyBackTransformMm(80, 105, 101, 1.2)).toBeCloseTo(80.95);
+    expect(applyBackTransformMm(105, 105, 101, 1.2)).toBeCloseTo(106.2);
+  });
+
   it("centers a 3x3 grid with 3 mm gaps on A4", () => {
     const grid = getPrintGrid();
     expect(grid.leftMarginMm).toBe(7.5);

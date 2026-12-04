@@ -364,8 +364,8 @@ export default function SheetsPage() {
                     </label>
                     <label htmlFor="flip-edge">Wenden an
                       <select id="flip-edge" className="input" value={profile.flip_edge} onChange={(e) => setProfile({ ...profile, flip_edge: e.target.value as PrinterProfile["flip_edge"] })}>
-                        <option value="long">Langer Kante</option>
-                        <option value="short">Kurzer Kante</option>
+                        <option value="long">Lange Kante</option>
+                        <option value="short">Kurze Kante</option>
                       </select>
                     </label>
                     <label htmlFor="back-offset-x">Rückseitenversatz horizontal (mm)
@@ -405,7 +405,7 @@ export default function SheetsPage() {
             )}
             {queueIds && <p className="rounded-lg bg-blue-50 p-2 text-sm text-blue-900">Druckwarteschlange geladen: {queueIds.length} Karten auf {Math.ceil(queueIds.length / MAX)} Bögen. Vorschau zeigt den ersten Bogen; Export verarbeitet die gesamte Warteschlange.</p>}
             <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
-              <strong>Kalibrieren:</strong> Test-PDF doppelseitig bei 100 % drucken. Blatt gegen das Licht halten, Versatz der neun Kreuze messen und die Werte im Druckerprofil in 0,1-mm-Schritten korrigieren. Die mm-Skala auf beiden Seiten prüfen; Kartenbilder sind 300-dpi-tauglich, Texte bleiben Vektoren.
+              <strong>Kalibrieren:</strong> Die Test-PDF hat zwei beschriftete Seiten: Seite 1 ist die Vorderseite, Seite 2 die Rückseite. Doppelseitig bei 100 % ohne Seitenanpassung mit der gewählten Wendekante drucken und das Blatt mit übereinanderliegenden Oberkanten gegen das Licht halten. X-/Y-Versatz und Skalierung werden bereits auf Seite 2 angewendet; in 0,1-mm-Schritten korrigieren, bis Kreuze und 50-mm-Lineale deckungsgleich sind. Dieselben Profilwerte steuern anschließend den Duplexdruck.
             </div>
             <p aria-live="polite" className={`text-sm ${msg?.kind === "err" ? "text-red-700" : "text-green-700"}`}>{msg?.text}</p>
           </div>

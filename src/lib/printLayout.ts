@@ -10,8 +10,8 @@ export const PRINT_LAYOUT = {
   minPrinterMarginMm: 5,
   cropMarkLengthMm: 2,
   cropMarkInsetMm: 5,
-  calibrationRulerStartMm: 10,
-  calibrationRulerYmm: 284,
+  calibrationRulerStartMm: 80,
+  calibrationRulerYmm: 175.5,
   calibrationRulerLengthMm: 50,
 } as const;
 
@@ -27,6 +27,15 @@ export interface PrintRect {
   yMm: number;
   widthMm: number;
   heightMm: number;
+}
+
+export function applyBackTransformMm(
+  coordinateMm: number,
+  anchorMm: number,
+  scalePercent: number,
+  offsetMm: number,
+) {
+  return anchorMm + (coordinateMm - anchorMm) * (scalePercent / 100) + offsetMm;
 }
 
 export function getPrintGrid(gapMm: number = PRINT_LAYOUT.defaultGapMm) {
