@@ -24,9 +24,18 @@ async function waitForFonts() {
 
 async function waitForImages(root: HTMLElement) {
   await Promise.all(
-    Array.from(root.querySelectorAll("img")).map((img) =>
-      img.complete && img.naturalWidth > 0 ? Promise.resolve() : img.decode().catch(() => undefined),
-    ),
+    Array.from(root.querySelectorAll("img")).map(async (img) => {
+      if (!img.complete || img.naturalWidth === 0) {
+        try {
+          await img.decode();
+        } catch {
+          throw new Error("Das Foto konnte für den Export nicht geladen werden.");
+        }
+      }
+      if (img.naturalWidth === 0 || img.naturalHeight === 0) {
+        throw new Error("Das Foto konnte für den Export nicht geladen werden.");
+      }
+    }),
   );
 }
 

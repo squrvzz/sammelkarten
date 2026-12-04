@@ -319,7 +319,16 @@ export default function BuilderClient() {
   async function exportPng() {
     setExporting(true);
     try {
-      const dataUrl = pending?.dataUrl ?? (photoUrl ? await urlToDataUrl(photoUrl) : null);
+      let dataUrl = pending?.dataUrl ?? null;
+      if (!dataUrl && photoPath) {
+        const { data: signedPhoto, error } = await supabase.storage
+          .from("card-photos")
+          .createSignedUrl(photoPath, 60);
+        if (error) throw new Error(`Foto konnte für den PNG-Export nicht geladen werden: ${error.message}`);
+        dataUrl = await urlToDataUrl(signedPhoto.signedUrl);
+      } else if (!dataUrl && photoUrl) {
+        dataUrl = await urlToDataUrl(photoUrl);
+      }
       const canvas = await renderCardCanvas(data, dataUrl, 2);
       downloadBlob(await canvasToBlob(canvas), `karte-${(data.cardNumber || "neu").replace("/", "-")}.png`);
     } catch (e) {
