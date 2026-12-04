@@ -13,6 +13,8 @@ export const PRINT_LAYOUT = {
   calibrationRulerStartMm: 80,
   calibrationRulerYmm: 175.5,
   calibrationRulerLengthMm: 50,
+  calibrationVerticalRulerXmm: 165,
+  calibrationVerticalRulerStartMm: 80,
 } as const;
 
 export type FlipEdge = "long" | "short";
@@ -30,18 +32,20 @@ export interface PrintRect {
 }
 
 export interface BackTransform {
-  scalePercent: number,
+  scaleXPercent: number;
+  scaleYPercent: number;
   offsetXmm: number;
   offsetYmm: number;
   flipEdge: FlipEdge;
 }
 
 export function transformBackPointMm(xMm: number, yMm: number, transform: BackTransform) {
-  const scale = transform.scalePercent / 100;
+  const scaleX = transform.scaleXPercent / 100;
+  const scaleY = transform.scaleYPercent / 100;
   return {
-    xMm: PRINT_LAYOUT.pageWidthMm / 2 + (xMm - PRINT_LAYOUT.pageWidthMm / 2) * scale
+    xMm: PRINT_LAYOUT.pageWidthMm / 2 + (xMm - PRINT_LAYOUT.pageWidthMm / 2) * scaleX
       + (transform.flipEdge === "long" ? -transform.offsetXmm : transform.offsetXmm),
-    yMm: PRINT_LAYOUT.pageHeightMm / 2 + (yMm - PRINT_LAYOUT.pageHeightMm / 2) * scale
+    yMm: PRINT_LAYOUT.pageHeightMm / 2 + (yMm - PRINT_LAYOUT.pageHeightMm / 2) * scaleY
       + (transform.flipEdge === "short" ? -transform.offsetYmm : transform.offsetYmm),
   };
 }

@@ -23,6 +23,7 @@ const DEFAULT_PROFILE: Omit<PrinterProfile, "id"> = {
   back_offset_x_mm: 0,
   back_offset_y_mm: 0,
   back_scale_percent: 100,
+  back_scale_y_percent: 100,
   flip_edge: "long",
   gap_mm: PRINT_LAYOUT.defaultGapMm,
 };
@@ -40,6 +41,7 @@ function parseProfile(value: unknown): Omit<PrinterProfile, "id"> | null {
     !inRange(profile.back_offset_x_mm, -10, 10) ||
     !inRange(profile.back_offset_y_mm, -10, 10) ||
     !inRange(profile.back_scale_percent, 80, 120) ||
+    !inRange(profile.back_scale_y_percent, 80, 120) ||
     !inRange(profile.gap_mm, 0, PRINT_LAYOUT.maxGapMm) ||
     (profile.flip_edge !== "long" && profile.flip_edge !== "short")
   ) return null;
@@ -48,6 +50,7 @@ function parseProfile(value: unknown): Omit<PrinterProfile, "id"> | null {
     back_offset_x_mm: profile.back_offset_x_mm,
     back_offset_y_mm: profile.back_offset_y_mm,
     back_scale_percent: profile.back_scale_percent,
+    back_scale_y_percent: profile.back_scale_y_percent,
     flip_edge: profile.flip_edge,
     gap_mm: profile.gap_mm,
   };

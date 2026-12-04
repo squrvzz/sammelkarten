@@ -22,6 +22,7 @@ const EMPTY_PROFILE: PrinterProfile = {
   back_offset_x_mm: 0,
   back_offset_y_mm: 0,
   back_scale_percent: 100,
+  back_scale_y_percent: 100,
   flip_edge: "long",
   gap_mm: PRINT_LAYOUT.defaultGapMm,
 };
@@ -75,7 +76,10 @@ export default function SheetsPage() {
         setMsg({ kind: "err", text: `Druckerprofile konnten nicht geladen werden: ${error.message}` });
         return;
       }
-      const list = (data as PrinterProfile[]) ?? [];
+      const list = ((data as PrinterProfile[]) ?? []).map((item) => ({
+        ...item,
+        back_scale_y_percent: Number.isFinite(item.back_scale_y_percent) ? item.back_scale_y_percent : 100,
+      }));
       setProfiles(list);
       if (list[0]) setProfile(list[0]);
     });
@@ -164,7 +168,7 @@ export default function SheetsPage() {
       setMsg({
         kind: "ok",
         text: job === "calibration"
-          ? `Kalibrierungs-PDF erstellt: Rückseite X ${profile.back_offset_x_mm >= 0 ? "+" : ""}${profile.back_offset_x_mm} mm, Y ${profile.back_offset_y_mm >= 0 ? "+" : ""}${profile.back_offset_y_mm} mm, Skalierung ${profile.back_scale_percent} %.`
+          ? `Kalibrierungs-PDF erstellt: Rückseite X ${profile.back_offset_x_mm >= 0 ? "+" : ""}${profile.back_offset_x_mm} mm, Y ${profile.back_offset_y_mm >= 0 ? "+" : ""}${profile.back_offset_y_mm} mm, Skalierung X ${profile.back_scale_percent} %, Y ${profile.back_scale_y_percent} %.`
           : "Export fertig.",
       });
     } catch (e) {
@@ -181,6 +185,7 @@ export default function SheetsPage() {
       back_offset_x_mm: profile.back_offset_x_mm,
       back_offset_y_mm: profile.back_offset_y_mm,
       back_scale_percent: profile.back_scale_percent,
+      back_scale_y_percent: profile.back_scale_y_percent,
       flip_edge: profile.flip_edge,
       gap_mm: profile.gap_mm,
     };
@@ -210,14 +215,16 @@ export default function SheetsPage() {
     const slot = back ? mirrorIndex(index, profile.flip_edge) : index;
     const trim = getCardRect(Math.floor(slot / 3), slot % 3, profile.gap_mm);
     const bleed = getBleedRect(Math.floor(slot / 3), slot % 3, profile.gap_mm);
-    const scale = back ? profile.back_scale_percent / 100 : 1;
-    const widthMm = bleed.widthMm * scale;
-    const heightMm = bleed.heightMm * scale;
+    const scaleX = back ? profile.back_scale_percent / 100 : 1;
+    const scaleY = back ? profile.back_scale_y_percent / 100 : 1;
+    const widthMm = bleed.widthMm * scaleX;
+    const heightMm = bleed.heightMm * scaleY;
     const center = transformBackPointMm(
       trim.xMm + trim.widthMm / 2,
       trim.yMm + trim.heightMm / 2,
       {
-        scalePercent: back ? profile.back_scale_percent : 100,
+        scaleXPercent: back ? profile.back_scale_percent : 100,
+        scaleYPercent: back ? profile.back_scale_y_percent : 100,
         offsetXmm: back ? profile.back_offset_x_mm : 0,
         offsetYmm: back ? profile.back_offset_y_mm : 0,
         flipEdge: profile.flip_edge,
@@ -451,8 +458,11 @@ export default function SheetsPage() {
                       </div>
                       <span className="flex justify-between text-xs text-slate-500"><span>−10 mm</span><span>0</span><span>+10 mm</span></span>
                     </div>
-                    <label htmlFor="back-scale">Rückseitige Skalierung (%)
-                      <input id="back-scale" className="input" type="number" step="0.1" min={80} max={120} value={profile.back_scale_percent} onChange={(e) => setProfile({ ...profile, back_scale_percent: Number(e.target.value) || 100 })} />
+                    <label htmlFor="back-scale-x">Rückseitige Skalierung horizontal X (%)
+                      <input id="back-scale-x" className="input" type="number" step="0.1" min={80} max={120} value={profile.back_scale_percent} onChange={(e) => { setProfile({ ...profile, back_scale_percent: Number(e.target.value) || 100 }); setSide("through"); }} />
+                    </label>
+                    <label htmlFor="back-scale-y">Rückseitige Skalierung vertikal Y (%)
+                      <input id="back-scale-y" className="input" type="number" step="0.1" min={80} max={120} value={profile.back_scale_y_percent} onChange={(e) => { setProfile({ ...profile, back_scale_y_percent: Number(e.target.value) || 100 }); setSide("through"); }} />
                     </label>
                     <label htmlFor="gap-mm">Abstand / Beschnitt (mm)
                       <input id="gap-mm" className="input" type="number" step="0.1" min={0} max={PRINT_LAYOUT.maxGapMm} value={profile.gap_mm} onChange={(e) => setProfile({ ...profile, gap_mm: Number(e.target.value) || 0 })} />
@@ -460,7 +470,7 @@ export default function SheetsPage() {
                   </div>
                   {canEdit && <button type="button" className="btn-secondary mt-3" onClick={saveProfile}>Profil speichern</button>}
                   {!canEdit && <p className="mt-2 text-xs text-slate-500">Nur Lesezugriff: Profiländerungen gelten nur für diesen Export.</p>}
-                  <p className="mt-2 text-xs font-normal text-slate-500">Versatz und Skalierung verändern nur die Rückseitenkarten, nicht die Schnittmarken. Positive X-/Y-Werte verschieben das rückseitige Druckbild beim Gegenlicht nach rechts/unten. Die Skalierung wirkt auf das gesamte Rückseitenraster. Raster-Standard: 3 mm.</p>
+                  <p className="mt-2 text-xs font-normal text-slate-500">Versatz und Skalierung verändern nur das Rückseitendruckbild, nicht die Schnittmarken. X- und Y-Skalierung sind unabhängig; die Kalibrierungsseite zeigt je ein 50-mm-Lineal pro Achse. Positive X-/Y-Werte verschieben das Druckbild beim Gegenlicht nach rechts/unten. Raster-Standard: 3 mm.</p>
                 </fieldset>
               </>
             )}
@@ -482,7 +492,7 @@ export default function SheetsPage() {
             )}
             {queueIds && <p className="rounded-lg bg-blue-50 p-2 text-sm text-blue-900">Druckwarteschlange geladen: {queueIds.length} Karten auf {Math.ceil(queueIds.length / MAX)} Bögen. Vorschau zeigt den ersten Bogen; Export verarbeitet die gesamte Warteschlange.</p>}
             <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
-              <strong>Kalibrieren:</strong> Die Test-PDF hat zwei beschriftete Seiten: Seite 1 ist die Vorderseite, Seite 2 die Rückseite. Doppelseitig bei 100 % ohne Seitenanpassung mit der gewählten Wendekante drucken und das Blatt mit übereinanderliegenden Oberkanten gegen das Licht halten. Stimmen die Kreuze in der Mitte, aber außen nicht, die Skalierung ändern. Sind alle Kreuze gleichmäßig verschoben, X-/Y-Versatz in 0,1-mm-Schritten anpassen. Die Achsen beziehen sich auf die Ansicht gegen das Licht. Dieselben Profilwerte steuern anschließend den Duplexdruck.
+              <strong>Kalibrieren:</strong> Die Test-PDF hat zwei beschriftete Seiten: Seite 1 ist die Vorderseite, Seite 2 die Rückseite. Doppelseitig bei 100 % ohne Seitenanpassung mit der gewählten Wendekante drucken und das Blatt mit übereinanderliegenden Oberkanten gegen das Licht halten. Die beiden 50-mm-Lineale prüfen X und Y getrennt: miss jedes Lineal und korrigiere dessen Skalierung mit „aktueller Wert × 50 ÷ gemessene Länge“. Stimmen die Kreuze in der Mitte, aber außen nicht, prüfe die passende Achsenskalierung. Sind alle Kreuze gleichmäßig verschoben, X-/Y-Versatz in 0,1-mm-Schritten anpassen. Die Achsen beziehen sich auf die Ansicht gegen das Licht. Dieselben Profilwerte steuern anschließend den Duplexdruck.
             </div>
             <p aria-live="polite" className={`text-sm ${msg?.kind === "err" ? "text-red-700" : "text-green-700"}`}>{msg?.text}</p>
           </div>

@@ -5,6 +5,105 @@ import { CARD_H, CARD_W } from "@/lib/card";
 import { getBleedRect, getCardRect, getCutMarks, mirrorIndex, PRINT_LAYOUT, transformBackCalibrationPointMm, transformBackPointMm } from "@/lib/printLayout";
 import type { PrintJob } from "@/lib/printJobs";
 
+function CalibrationRuler({ vertical, back, profile }: {
+  vertical: boolean;
+  back: boolean;
+  profile: PrintJob["profile"];
+}) {
+  const scaleXPercent = back ? profile.back_scale_percent : 100;
+  const scaleYPercent = back ? profile.back_scale_y_percent : 100;
+  const scaleX = scaleXPercent / 100;
+  const scaleY = scaleYPercent / 100;
+  const transform = {
+    scaleXPercent,
+    scaleYPercent,
+    offsetXmm: back ? profile.back_offset_x_mm : 0,
+    offsetYmm: back ? profile.back_offset_y_mm : 0,
+    flipEdge: profile.flip_edge,
+  };
+  const pointAt = (index: number) => {
+    const xMm = vertical ? PRINT_LAYOUT.calibrationVerticalRulerXmm : PRINT_LAYOUT.calibrationRulerStartMm + index;
+    const yMm = vertical ? PRINT_LAYOUT.calibrationVerticalRulerStartMm + index : PRINT_LAYOUT.calibrationRulerYmm;
+    return back
+      ? transformBackCalibrationPointMm(xMm, yMm, transform)
+      : transformBackPointMm(xMm, yMm, transform);
+  };
+  const start = pointAt(0);
+  const end = pointAt(PRINT_LAYOUT.calibrationRulerLengthMm);
+
+  return (
+    <>
+      <i
+        className={`ruler-line${vertical ? " ruler-line-vertical" : ""}`}
+        style={vertical
+          ? {
+              left: `${start.xMm}mm`,
+              top: `${Math.min(start.yMm, end.yMm)}mm`,
+              height: `${Math.abs(end.yMm - start.yMm)}mm`,
+            }
+          : {
+              left: `${Math.min(start.xMm, end.xMm)}mm`,
+              top: `${start.yMm}mm`,
+              width: `${Math.abs(end.xMm - start.xMm)}mm`,
+            }}
+      />
+      {Array.from({ length: PRINT_LAYOUT.calibrationRulerLengthMm + 1 }, (_, index) => {
+        const tickLength = index % 10 === 0 ? 5 : index % 5 === 0 ? 3 : 1.5;
+        const point = pointAt(index);
+        if (vertical) {
+          const widthMm = tickLength * scaleX;
+          return (
+            <span key={`tick-${index}`}>
+              <i
+                className="ruler-tick-horizontal"
+                style={{
+                  left: `${point.xMm - widthMm}mm`,
+                  top: `${point.yMm}mm`,
+                  width: `${widthMm}mm`,
+                }}
+              />
+              {index % 10 === 0 && (
+                <b
+                  className="ruler-label ruler-label-vertical"
+                  style={{ left: `${point.xMm - widthMm - scaleX}mm`, top: `${point.yMm}mm` }}
+                >
+                  {index}
+                </b>
+              )}
+            </span>
+          );
+        }
+        const heightMm = tickLength * scaleY;
+        return (
+          <span key={`tick-${index}`}>
+            <i
+              className="ruler-tick"
+              style={{
+                left: `${point.xMm}mm`,
+                top: `${point.yMm - heightMm}mm`,
+                height: `${heightMm}mm`,
+              }}
+            />
+            {index % 10 === 0 && (
+              <b className="ruler-label" style={{ left: `${point.xMm}mm`, top: `${point.yMm + scaleY}mm` }}>
+                {index}
+              </b>
+            )}
+          </span>
+        );
+      })}
+      <b
+        className={`ruler-unit${vertical ? " ruler-label-vertical" : ""}`}
+        style={vertical
+          ? { left: `${end.xMm + 2 * scaleX}mm`, top: `${end.yMm}mm`, transform: "translateY(-50%)" }
+          : { left: `${end.xMm + 2 * scaleX}mm`, top: `${end.yMm + scaleY}mm` }}
+      >
+        mm
+      </b>
+    </>
+  );
+}
+
 export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontFaces: string }) {
   return (
     <>
@@ -22,15 +121,19 @@ export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontF
         .calibration-cross { position: absolute; width: 4mm; border-top: .25mm solid #111; }
         .calibration-cross-vertical { width: 0; height: 4mm; border-top: 0; border-left: .25mm solid #111; }
         .ruler-line { position: absolute; height: 0; border-top: .2mm solid #111; }
+        .ruler-line-vertical { width: 0; height: auto; border-top: 0; border-left: .2mm solid #111; }
         .ruler-tick { position: absolute; width: 0; border-left: .2mm solid #111; }
+        .ruler-tick-horizontal { position: absolute; height: 0; border-top: .2mm solid #111; }
         .ruler-label, .ruler-unit { position: absolute; transform: translateX(-50%); font: 7pt Barlow, Arial, sans-serif; }
+        .ruler-label-vertical { transform: translate(-100%, -50%); }
         .calibration-label { position: absolute; z-index: 1; left: 8mm; top: 3mm; font: 9pt Barlow, Arial, sans-serif; color: #111; }
         .calibration-label strong { font-weight: 700; }
       ` }} />
       <main className="print-document">
         {job.pages.map((page, pageIndex) => {
           const back = page.side === "back";
-          const scale = back && !page.calibration ? job.profile.back_scale_percent / 100 : 1;
+          const scaleX = back && !page.calibration ? job.profile.back_scale_percent / 100 : 1;
+          const scaleY = back && !page.calibration ? job.profile.back_scale_y_percent / 100 : 1;
           const placed = back
             ? page.cards.map((card, index) => ({ card, index: mirrorIndex(index, job.profile.flip_edge) }))
             : page.cards.map((card, index) => ({ card, index }));
@@ -42,13 +145,14 @@ export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontF
                 const column = index % PRINT_LAYOUT.columns;
                 const trim = getCardRect(row, column, job.profile.gap_mm);
                 const bleed = getBleedRect(row, column, job.profile.gap_mm);
-                const widthMm = bleed.widthMm * scale;
-                const heightMm = bleed.heightMm * scale;
+                const widthMm = bleed.widthMm * scaleX;
+                const heightMm = bleed.heightMm * scaleY;
                 const center = transformBackPointMm(
                   trim.xMm + trim.widthMm / 2,
                   trim.yMm + trim.heightMm / 2,
                   {
-                    scalePercent: back ? job.profile.back_scale_percent : 100,
+                    scaleXPercent: back ? job.profile.back_scale_percent : 100,
+                    scaleYPercent: back ? job.profile.back_scale_y_percent : 100,
                     offsetXmm: back ? job.profile.back_offset_x_mm : 0,
                     offsetYmm: back ? job.profile.back_offset_y_mm : 0,
                     flipEdge: job.profile.flip_edge,
@@ -56,15 +160,15 @@ export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontF
                 );
                 const leftMm = center.xMm - widthMm / 2;
                 const topMm = center.yMm - heightMm / 2;
-                const scaleX = widthMm * 96 / 25.4 / CARD_W;
-                const scaleY = heightMm * 96 / 25.4 / CARD_H;
+                const designScaleX = widthMm * 96 / 25.4 / CARD_W;
+                const designScaleY = heightMm * 96 / 25.4 / CARD_H;
                 const artStyle: CSSProperties = {
                   left: `${leftMm}mm`,
                   top: `${topMm}mm`,
                   width: `${widthMm}mm`,
                   height: `${heightMm}mm`,
                 };
-                const designStyle: CSSProperties = { transform: `scaleX(${scaleX}) scaleY(${scaleY})` };
+                const designStyle: CSSProperties = { transform: `scaleX(${designScaleX}) scaleY(${designScaleY})` };
                 return (
                   <div className="print-art" style={artStyle} key={`${card.id}-${cardIndex}`}>
                     <div className="print-design" style={designStyle}>
@@ -103,7 +207,7 @@ export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontF
                       <>
                         {" · "}X {job.profile.back_offset_x_mm >= 0 ? "+" : ""}{job.profile.back_offset_x_mm} mm
                         {" · "}Y {job.profile.back_offset_y_mm >= 0 ? "+" : ""}{job.profile.back_offset_y_mm} mm
-                        {" · "}{job.profile.back_scale_percent.toFixed(1)} %
+                        {" · "}Skalierung X {job.profile.back_scale_percent.toFixed(1)} % / Y {job.profile.back_scale_y_percent.toFixed(1)} %
                       </>
                     )}
                     {" · "}OBEN ↑
@@ -113,7 +217,8 @@ export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontF
                     const xMm = rect.xMm + rect.widthMm / 2;
                     const yMm = rect.yMm + rect.heightMm / 2;
                     const transform = {
-                      scalePercent: back ? job.profile.back_scale_percent : 100,
+                      scaleXPercent: back ? job.profile.back_scale_percent : 100,
+                      scaleYPercent: back ? job.profile.back_scale_y_percent : 100,
                       offsetXmm: back ? job.profile.back_offset_x_mm : 0,
                       offsetYmm: back ? job.profile.back_offset_y_mm : 0,
                       flipEdge: job.profile.flip_edge,
@@ -121,70 +226,22 @@ export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontF
                     const center = back
                       ? transformBackCalibrationPointMm(xMm, yMm, transform)
                       : transformBackPointMm(xMm, yMm, transform);
-                    const leftMm = center.xMm - 2 * transform.scalePercent / 100;
-                    const topMm = center.yMm - 2 * transform.scalePercent / 100;
-                    const markSizeMm = 4 * transform.scalePercent / 100;
+                    const leftMm = center.xMm - 2 * transform.scaleXPercent / 100;
+                    const topMm = center.yMm - 2 * transform.scaleYPercent / 100;
+                    const markWidthMm = 4 * transform.scaleXPercent / 100;
+                    const markHeightMm = 4 * transform.scaleYPercent / 100;
                     return (
                       <span key={`cross-${index}`}>
-                        <i className="calibration-cross" style={{ left: `${leftMm}mm`, top: `${center.yMm}mm`, width: `${markSizeMm}mm` }} />
-                        <i className="calibration-cross calibration-cross-vertical" style={{ left: `${center.xMm}mm`, top: `${topMm}mm`, height: `${markSizeMm}mm` }} />
+                        <i className="calibration-cross" style={{ left: `${leftMm}mm`, top: `${center.yMm}mm`, width: `${markWidthMm}mm` }} />
+                        <i className="calibration-cross calibration-cross-vertical" style={{ left: `${center.xMm}mm`, top: `${topMm}mm`, height: `${markHeightMm}mm` }} />
                       </span>
                     );
                   })}
                   {(() => {
-                    const transform = {
-                      scalePercent: back ? job.profile.back_scale_percent : 100,
-                      offsetXmm: back ? job.profile.back_offset_x_mm : 0,
-                      offsetYmm: back ? job.profile.back_offset_y_mm : 0,
-                      flipEdge: job.profile.flip_edge,
-                    };
-                    const getRulerPoint = (xMm: number, yMm: number) => {
-                      return back
-                        ? transformBackCalibrationPointMm(xMm, yMm, transform)
-                        : transformBackPointMm(xMm, yMm, transform);
-                    };
-                    const rulerStart = getRulerPoint(
-                      PRINT_LAYOUT.calibrationRulerStartMm,
-                      PRINT_LAYOUT.calibrationRulerYmm,
-                    );
-                    const rulerEnd = getRulerPoint(
-                      PRINT_LAYOUT.calibrationRulerStartMm + PRINT_LAYOUT.calibrationRulerLengthMm,
-                      PRINT_LAYOUT.calibrationRulerYmm,
-                    );
                     return (
                       <>
-                        <div className="ruler-line" style={{
-                          left: `${Math.min(rulerStart.xMm, rulerEnd.xMm)}mm`,
-                          top: `${rulerStart.yMm}mm`,
-                          width: `${Math.abs(rulerEnd.xMm - rulerStart.xMm)}mm`,
-                        }} />
-                  {Array.from({ length: PRINT_LAYOUT.calibrationRulerLengthMm + 1 }, (_, index) => {
-                    const heightMm = index % 10 === 0 ? 5 : index % 5 === 0 ? 3 : 1.5;
-                    const tick = getRulerPoint(
-                      PRINT_LAYOUT.calibrationRulerStartMm + index,
-                      PRINT_LAYOUT.calibrationRulerYmm,
-                    );
-                    return (
-                      <span key={`tick-${index}`}>
-                        <i className="ruler-tick" style={{
-                          left: `${tick.xMm}mm`,
-                          top: `${tick.yMm - heightMm * transform.scalePercent / 100}mm`,
-                          height: `${heightMm * transform.scalePercent / 100}mm`,
-                        }} />
-                        {index % 10 === 0 && <b className="ruler-label" style={{
-                          left: `${tick.xMm}mm`,
-                          top: `${tick.yMm + transform.scalePercent / 100}mm`,
-                        }}>{index}</b>}
-                      </span>
-                    );
-                  })}
-                  <span className="ruler-unit" style={{
-                    left: `${getRulerPoint(
-                      PRINT_LAYOUT.calibrationRulerStartMm + PRINT_LAYOUT.calibrationRulerLengthMm + 2,
-                      PRINT_LAYOUT.calibrationRulerYmm,
-                    ).xMm}mm`,
-                    top: `${rulerStart.yMm + transform.scalePercent / 100}mm`,
-                  }}>mm</span>
+                        <CalibrationRuler vertical={false} back={back} profile={job.profile} />
+                        <CalibrationRuler vertical back={back} profile={job.profile} />
                       </>
                     );
                   })()}

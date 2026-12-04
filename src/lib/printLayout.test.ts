@@ -17,13 +17,15 @@ describe("print layout geometry", () => {
     "applies scale across the full sheet and offsets in the viewed direction for %s-edge flip",
     (flipEdge) => {
       const base = transformBackPointMm(39, 58, {
-        scalePercent: 100,
+        scaleXPercent: 100,
+        scaleYPercent: 100,
         offsetXmm: 0,
         offsetYmm: 0,
         flipEdge,
       });
       const point = transformBackPointMm(39, 58, {
-        scalePercent: 101,
+        scaleXPercent: 101,
+        scaleYPercent: 101,
         offsetXmm: 1.2,
         offsetYmm: -0.8,
         flipEdge,
@@ -36,10 +38,10 @@ describe("print layout geometry", () => {
         148.5 + (58 - 148.5) * 1.01 + (flipEdge === "short" ? 0.8 : -0.8),
       );
       expect(point.xMm - transformBackPointMm(39, 58, {
-        scalePercent: 101, offsetXmm: 0, offsetYmm: -0.8, flipEdge,
+        scaleXPercent: 101, scaleYPercent: 101, offsetXmm: 0, offsetYmm: -0.8, flipEdge,
       }).xMm).toBeCloseTo(flipEdge === "long" ? -1.2 : 1.2);
       expect(point.yMm - transformBackPointMm(39, 58, {
-        scalePercent: 101, offsetXmm: 1.2, offsetYmm: 0, flipEdge,
+        scaleXPercent: 101, scaleYPercent: 101, offsetXmm: 1.2, offsetYmm: 0, flipEdge,
       }).yMm).toBeCloseTo(flipEdge === "short" ? 0.8 : -0.8);
       expect(base.xMm).not.toBe(point.xMm);
       expect(base.yMm).not.toBe(point.yMm);
@@ -48,7 +50,8 @@ describe("print layout geometry", () => {
 
   it("moves outer calibration marks when back scale changes", () => {
     const point = transformBackPointMm(39, 58, {
-      scalePercent: 101,
+      scaleXPercent: 101,
+      scaleYPercent: 101,
       offsetXmm: 0,
       offsetYmm: 0,
       flipEdge: "long",
@@ -57,6 +60,43 @@ describe("print layout geometry", () => {
     expect(point.xMm).not.toBe(39);
     expect(point.yMm).not.toBe(58);
   });
+
+  it("scales horizontal and vertical axes independently", () => {
+    const point = transformBackPointMm(39, 58, {
+      scaleXPercent: 100,
+      scaleYPercent: 99,
+      offsetXmm: 0,
+      offsetYmm: 0,
+      flipEdge: "long",
+    });
+
+    expect(point.xMm).toBe(39);
+    expect(point.yMm).toBeCloseTo(148.5 + (58 - 148.5) * 0.99);
+  });
+
+  it.each(["long", "short"] as const satisfies readonly FlipEdge[])(
+    "keeps the calibration rulers aligned with their independent %s-edge scales",
+    (edge) => {
+      const transform = {
+        scaleXPercent: 99.5,
+        scaleYPercent: 100.7,
+        offsetXmm: 0.9,
+        offsetYmm: -1.3,
+        flipEdge: edge,
+      };
+      const viewed = (xMm: number, yMm: number) => {
+        const back = transformBackCalibrationPointMm(xMm, yMm, transform);
+        return mirrorPagePointMm(back.xMm, back.yMm, edge);
+      };
+      const horizontalStart = viewed(80, 175.5);
+      const horizontalEnd = viewed(130, 175.5);
+      const verticalStart = viewed(165, 80);
+      const verticalEnd = viewed(165, 130);
+
+      expect(Math.abs(horizontalEnd.xMm - horizontalStart.xMm)).toBeCloseTo(50 * 0.995);
+      expect(Math.abs(verticalEnd.yMm - verticalStart.yMm)).toBeCloseTo(50 * 1.007);
+    },
+  );
 
   it("centers a 3x3 grid with 3 mm gaps on A4", () => {
     const grid = getPrintGrid();
@@ -114,7 +154,8 @@ describe("print layout geometry", () => {
           yMm: rect.yMm + rect.heightMm / 2,
         };
         const backPage = transformBackCalibrationPointMm(front.xMm, front.yMm, {
-          scalePercent: 100,
+          scaleXPercent: 100,
+          scaleYPercent: 99,
           offsetXmm: 0.9,
           offsetYmm: -0.9,
           flipEdge: edge,
@@ -122,7 +163,7 @@ describe("print layout geometry", () => {
         const flippedBack = mirrorPagePointMm(backPage.xMm, backPage.yMm, edge);
 
         expect(flippedBack.xMm).toBeCloseTo(front.xMm + 0.9);
-        expect(flippedBack.yMm).toBeCloseTo(front.yMm - 0.9);
+        expect(flippedBack.yMm).toBeCloseTo(148.5 + (front.yMm - 148.5) * 0.99 - 0.9);
       }
     },
   );

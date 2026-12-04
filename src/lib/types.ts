@@ -76,6 +76,7 @@ export interface PrinterProfile {
   back_offset_x_mm: number;
   back_offset_y_mm: number;
   back_scale_percent: number;
+  back_scale_y_percent: number;
   flip_edge: "long" | "short";
   gap_mm: number;
 }
