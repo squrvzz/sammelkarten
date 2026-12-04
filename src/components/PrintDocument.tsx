@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import CardBack from "@/components/CardBack";
 import CardView from "@/components/CardView";
 import { CARD_H, CARD_W } from "@/lib/card";
-import { getBleedRect, getCardRect, getCutMarks, mirrorIndex, PRINT_LAYOUT, transformBackPointMm } from "@/lib/printLayout";
+import { getBleedRect, getCardRect, getCutMarks, mirrorIndex, PRINT_LAYOUT, transformBackCalibrationPointMm, transformBackPointMm } from "@/lib/printLayout";
 import type { PrintJob } from "@/lib/printJobs";
 
 export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontFaces: string }) {
@@ -118,7 +118,9 @@ export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontF
                       offsetYmm: back ? job.profile.back_offset_y_mm : 0,
                       flipEdge: job.profile.flip_edge,
                     };
-                    const center = transformBackPointMm(xMm, yMm, transform);
+                    const center = back
+                      ? transformBackCalibrationPointMm(xMm, yMm, transform)
+                      : transformBackPointMm(xMm, yMm, transform);
                     const leftMm = center.xMm - 2 * transform.scalePercent / 100;
                     const topMm = center.yMm - 2 * transform.scalePercent / 100;
                     const markSizeMm = 4 * transform.scalePercent / 100;
@@ -136,29 +138,31 @@ export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontF
                       offsetYmm: back ? job.profile.back_offset_y_mm : 0,
                       flipEdge: job.profile.flip_edge,
                     };
-                    const rulerStart = transformBackPointMm(
+                    const getRulerPoint = (xMm: number, yMm: number) => {
+                      return back
+                        ? transformBackCalibrationPointMm(xMm, yMm, transform)
+                        : transformBackPointMm(xMm, yMm, transform);
+                    };
+                    const rulerStart = getRulerPoint(
                       PRINT_LAYOUT.calibrationRulerStartMm,
                       PRINT_LAYOUT.calibrationRulerYmm,
-                      transform,
                     );
-                    const rulerEnd = transformBackPointMm(
+                    const rulerEnd = getRulerPoint(
                       PRINT_LAYOUT.calibrationRulerStartMm + PRINT_LAYOUT.calibrationRulerLengthMm,
                       PRINT_LAYOUT.calibrationRulerYmm,
-                      transform,
                     );
                     return (
                       <>
                         <div className="ruler-line" style={{
-                          left: `${rulerStart.xMm}mm`,
+                          left: `${Math.min(rulerStart.xMm, rulerEnd.xMm)}mm`,
                           top: `${rulerStart.yMm}mm`,
-                          width: `${rulerEnd.xMm - rulerStart.xMm}mm`,
+                          width: `${Math.abs(rulerEnd.xMm - rulerStart.xMm)}mm`,
                         }} />
                   {Array.from({ length: PRINT_LAYOUT.calibrationRulerLengthMm + 1 }, (_, index) => {
                     const heightMm = index % 10 === 0 ? 5 : index % 5 === 0 ? 3 : 1.5;
-                    const tick = transformBackPointMm(
+                    const tick = getRulerPoint(
                       PRINT_LAYOUT.calibrationRulerStartMm + index,
                       PRINT_LAYOUT.calibrationRulerYmm,
-                      transform,
                     );
                     return (
                       <span key={`tick-${index}`}>
@@ -175,10 +179,9 @@ export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontF
                     );
                   })}
                   <span className="ruler-unit" style={{
-                    left: `${transformBackPointMm(
+                    left: `${getRulerPoint(
                       PRINT_LAYOUT.calibrationRulerStartMm + PRINT_LAYOUT.calibrationRulerLengthMm + 2,
                       PRINT_LAYOUT.calibrationRulerYmm,
-                      transform,
                     ).xMm}mm`,
                     top: `${rulerStart.yMm + transform.scalePercent / 100}mm`,
                   }}>mm</span>

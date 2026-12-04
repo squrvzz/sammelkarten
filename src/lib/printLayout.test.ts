@@ -4,8 +4,10 @@ import {
   getCutMarks,
   getPrintGrid,
   mirrorIndex,
+  mirrorPagePointMm,
   mirrorPosition,
   PRINT_LAYOUT,
+  transformBackCalibrationPointMm,
   transformBackPointMm,
   type FlipEdge,
 } from "./printLayout";
@@ -98,6 +100,29 @@ describe("print layout geometry", () => {
         const projectedY = edge === "short" ? PRINT_LAYOUT.pageHeightMm - back.yMm - back.heightMm : back.yMm;
         expect(Math.abs(projectedX - front.xMm)).toBeLessThanOrEqual(0.5);
         expect(Math.abs(projectedY - front.yMm)).toBeLessThanOrEqual(0.5);
+      }
+    },
+  );
+
+  it.each(["long", "short"] as const satisfies readonly FlipEdge[])(
+    "aligns all nine calibration crosses after a %s-edge duplex flip",
+    (edge) => {
+      for (let index = 0; index < 9; index++) {
+        const rect = getCardRect(Math.floor(index / 3), index % 3);
+        const front = {
+          xMm: rect.xMm + rect.widthMm / 2,
+          yMm: rect.yMm + rect.heightMm / 2,
+        };
+        const backPage = transformBackCalibrationPointMm(front.xMm, front.yMm, {
+          scalePercent: 100,
+          offsetXmm: 0.9,
+          offsetYmm: -0.9,
+          flipEdge: edge,
+        });
+        const flippedBack = mirrorPagePointMm(backPage.xMm, backPage.yMm, edge);
+
+        expect(flippedBack.xMm).toBeCloseTo(front.xMm + 0.9);
+        expect(flippedBack.yMm).toBeCloseTo(front.yMm - 0.9);
       }
     },
   );

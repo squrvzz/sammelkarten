@@ -100,6 +100,17 @@ export function mirrorIndex(index: number, flipEdge: FlipEdge): number {
   return mirrored.row * PRINT_LAYOUT.columns + mirrored.column;
 }
 
+export function mirrorPagePointMm(xMm: number, yMm: number, flipEdge: FlipEdge) {
+  return flipEdge === "long"
+    ? { xMm: PRINT_LAYOUT.pageWidthMm - xMm, yMm }
+    : { xMm, yMm: PRINT_LAYOUT.pageHeightMm - yMm };
+}
+
+export function transformBackCalibrationPointMm(xMm: number, yMm: number, transform: BackTransform) {
+  const pagePoint = mirrorPagePointMm(xMm, yMm, transform.flipEdge);
+  return transformBackPointMm(pagePoint.xMm, pagePoint.yMm, transform);
+}
+
 export interface CutMark {
   x1Mm: number;
   y1Mm: number;

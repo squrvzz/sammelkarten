@@ -383,40 +383,74 @@ export default function SheetsPage() {
                         <option value="short">Kurze Kante</option>
                       </select>
                     </label>
-                    <label htmlFor="back-offset-x">
-                      Rückseitenversatz horizontal: <output>{profile.back_offset_x_mm > 0 ? "+" : ""}{profile.back_offset_x_mm.toFixed(1)} mm</output>
-                      <input
-                        id="back-offset-x"
-                        className="mt-2 w-full accent-brand"
-                        type="range"
-                        step="0.1"
-                        min={-10}
-                        max={10}
-                        value={profile.back_offset_x_mm}
-                        onChange={(e) => {
-                          setProfile({ ...profile, back_offset_x_mm: Number(e.target.value) });
-                          setSide("through");
-                        }}
-                      />
+                    <div>
+                      <label htmlFor="back-offset-x">
+                        Rückseitenversatz horizontal: <output>{profile.back_offset_x_mm > 0 ? "+" : ""}{profile.back_offset_x_mm.toFixed(1)} mm</output>
+                      </label>
+                      <div className="flex items-center gap-3">
+                        <input
+                          id="back-offset-x"
+                          className="input w-24"
+                          type="number"
+                          step="0.1"
+                          min={-10}
+                          max={10}
+                          value={profile.back_offset_x_mm}
+                          onChange={(e) => {
+                            setProfile({ ...profile, back_offset_x_mm: Number(e.target.value) });
+                            setSide("through");
+                          }}
+                        />
+                        <input
+                          aria-label="Rückseitenversatz horizontal fein einstellen"
+                          className="w-full accent-brand"
+                          type="range"
+                          step="0.1"
+                          min={-10}
+                          max={10}
+                          value={profile.back_offset_x_mm}
+                          onChange={(e) => {
+                            setProfile({ ...profile, back_offset_x_mm: Number(e.target.value) });
+                            setSide("through");
+                          }}
+                        />
+                      </div>
                       <span className="flex justify-between text-xs text-slate-500"><span>−10 mm</span><span>0</span><span>+10 mm</span></span>
-                    </label>
-                    <label htmlFor="back-offset-y">
-                      Rückseitenversatz vertikal: <output>{profile.back_offset_y_mm > 0 ? "+" : ""}{profile.back_offset_y_mm.toFixed(1)} mm</output>
-                      <input
-                        id="back-offset-y"
-                        className="mt-2 w-full accent-brand"
-                        type="range"
-                        step="0.1"
-                        min={-10}
-                        max={10}
-                        value={profile.back_offset_y_mm}
-                        onChange={(e) => {
-                          setProfile({ ...profile, back_offset_y_mm: Number(e.target.value) });
-                          setSide("through");
-                        }}
-                      />
+                    </div>
+                    <div>
+                      <label htmlFor="back-offset-y">
+                        Rückseitenversatz vertikal: <output>{profile.back_offset_y_mm > 0 ? "+" : ""}{profile.back_offset_y_mm.toFixed(1)} mm</output>
+                      </label>
+                      <div className="flex items-center gap-3">
+                        <input
+                          id="back-offset-y"
+                          className="input w-24"
+                          type="number"
+                          step="0.1"
+                          min={-10}
+                          max={10}
+                          value={profile.back_offset_y_mm}
+                          onChange={(e) => {
+                            setProfile({ ...profile, back_offset_y_mm: Number(e.target.value) });
+                            setSide("through");
+                          }}
+                        />
+                        <input
+                          aria-label="Rückseitenversatz vertikal fein einstellen"
+                          className="w-full accent-brand"
+                          type="range"
+                          step="0.1"
+                          min={-10}
+                          max={10}
+                          value={profile.back_offset_y_mm}
+                          onChange={(e) => {
+                            setProfile({ ...profile, back_offset_y_mm: Number(e.target.value) });
+                            setSide("through");
+                          }}
+                        />
+                      </div>
                       <span className="flex justify-between text-xs text-slate-500"><span>−10 mm</span><span>0</span><span>+10 mm</span></span>
-                    </label>
+                    </div>
                     <label htmlFor="back-scale">Rückseitige Skalierung (%)
                       <input id="back-scale" className="input" type="number" step="0.1" min={80} max={120} value={profile.back_scale_percent} onChange={(e) => setProfile({ ...profile, back_scale_percent: Number(e.target.value) || 100 })} />
                     </label>
