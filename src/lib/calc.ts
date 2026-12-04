@@ -5,6 +5,7 @@ export interface CalcResult {
   cards: number;
   sheets: number;
   teachers: number;
+  cardsPerTeacher: number;
   normalCardsPerTeacher: number;
   specialsPerTeacher: number;
   printCards: number;
@@ -24,9 +25,11 @@ export interface CalcResult {
 const nn = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
 
 export function calculate(raw: CalculatorSettings): CalcResult {
+  const students = Math.max(1, Math.round(nn(raw.students)));
   const s = {
+    students,
+    packsPerStudent: nn(raw.packsPerStudent),
     teachers: Math.max(1, Math.round(nn(raw.teachers))),
-    totalPacks: Math.round(nn(raw.totalPacks)),
     cardsPerPack: nn(raw.cardsPerPack),
     specialsPerTeacher: Math.min(3, Math.max(1, Math.round(nn(raw.specialsPerTeacher)))),
     reservePercent: Math.min(100, nn(raw.reservePercent)),
@@ -45,7 +48,7 @@ export function calculate(raw: CalculatorSettings): CalcResult {
   };
   const variable = (packs: number) => sheetsFor(packs) * perSheet + packs * s.bagPerPack;
 
-  const packs = s.totalPacks;
+  const packs = Math.round(s.students * s.packsPerStudent);
   const cards = packs * s.cardsPerPack;
   const baseSpecialCards = Math.min(cards, s.teachers * s.specialsPerTeacher);
   const baseNormalCards = cards - baseSpecialCards;
@@ -85,8 +88,9 @@ export function calculate(raw: CalculatorSettings): CalcResult {
     cards,
     sheets: Math.ceil(printCards / s.cardsPerSheet),
     teachers: s.teachers,
+    cardsPerTeacher: cards / s.teachers,
     normalCardsPerTeacher: baseNormalCards / s.teachers,
-    specialsPerTeacher: s.specialsPerTeacher,
+    specialsPerTeacher: baseSpecialCards / s.teachers,
     printCards,
     normalPrintCards,
     specialPrintCards,
@@ -98,7 +102,7 @@ export function calculate(raw: CalculatorSettings): CalcResult {
     profit: revenue - totalCost,
     breakEvenPacks,
     breakEvenStudents:
-      breakEvenPacks === null ? null : packs > 0 ? Math.ceil(breakEvenPacks / (packs / s.teachers)) : null,
+      breakEvenPacks === null ? null : s.packsPerStudent > 0 ? Math.ceil(breakEvenPacks / s.packsPerStudent) : null,
   };
 }
 

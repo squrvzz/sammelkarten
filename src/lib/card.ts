@@ -65,7 +65,7 @@ export function defaultPack(): PackData {
 
 export const DEFAULT_CALCULATOR: CalculatorSettings = {
   students: 32,
-  packsPerStudent: 1,
+  packsPerStudent: 9.375,
   cardsPerPack: 3,
   teachers: 32,
   totalPacks: 300,

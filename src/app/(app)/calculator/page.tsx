@@ -12,8 +12,9 @@ import type { CalculatorSettings, CardRow } from "@/lib/types";
 type Key = keyof CalculatorSettings;
 
 const FIELDS: { key: Key; label: string; unit: string; step: number }[] = [
-  { key: "teachers", label: "Lehrer:innen", unit: "", step: 1 },
-  { key: "totalPacks", label: "Packs gesamt", unit: "", step: 1 },
+  { key: "students", label: "Schüler:innen", unit: "", step: 1 },
+  { key: "packsPerStudent", label: "Packs pro Schüler:in (Ø)", unit: "", step: 0.001 },
+  { key: "teachers", label: "Lehrer:innen / Kartenvorlagen", unit: "", step: 1 },
   { key: "cardsPerPack", label: "Karten pro Pack", unit: "", step: 1 },
   { key: "specialsPerTeacher", label: "Specials pro Lehrer:in", unit: "1–3", step: 1 },
   { key: "reservePercent", label: "Reserve", unit: "%", step: 1 },
@@ -49,7 +50,12 @@ export default function CalculatorPage() {
       loadSetting<CalculatorSettings>("calculator", DEFAULT_CALCULATOR),
       supabase.from("cards").select("*").order("number"),
     ]).then(([settings, result]) => {
-      setS(settings);
+      const oldTotalPacks = Number.isFinite(settings.totalPacks) ? settings.totalPacks : 0;
+      const expectedTotalPacks = Math.round(settings.students * settings.packsPerStudent);
+      const migrated = oldTotalPacks !== expectedTotalPacks && settings.students > 0
+        ? { ...settings, packsPerStudent: oldTotalPacks / settings.students }
+        : settings;
+      setS({ ...migrated, totalPacks: Math.round(migrated.students * migrated.packsPerStudent) });
       if (result.error) setMsg({ kind: "err", text: `Karten konnten nicht geladen werden: ${result.error.message}` });
       setCards((result.data as CardRow[]) ?? []);
       setLoaded(true);
@@ -62,7 +68,7 @@ export default function CalculatorPage() {
   const r = useMemo(() => calculate(s), [s]);
 
   async function save() {
-    const err = await saveSetting("calculator", s);
+    const err = await saveSetting("calculator", { ...s, totalPacks: r.packs });
     setMsg(err ? { kind: "err", text: err } : { kind: "ok", text: "Standardwerte gespeichert." });
   }
 
@@ -105,8 +111,9 @@ export default function CalculatorPage() {
                 id={f.key}
                 type="number"
                 inputMode="decimal"
-                min={f.key === "specialsPerTeacher" ? 1 : 0}
+                min={f.key === "specialsPerTeacher" ? 1 : f.key === "students" || f.key === "teachers" || f.key === "cardsPerPack" ? 1 : 0}
                 max={f.key === "specialsPerTeacher" ? 3 : undefined}
+                required={f.key === "students" || f.key === "teachers" || f.key === "cardsPerPack"}
                 step={f.step}
                 className="input"
                 value={Number.isFinite(s[f.key]) ? s[f.key] : ""}
@@ -132,6 +139,7 @@ export default function CalculatorPage() {
         <div className="card-panel">
           <h2 className="mb-1 font-bold">Ergebnis</h2>
           <dl>
+            <Row label="Karten gesamt pro Lehrer:in (Ø)" value={number.format(r.cardsPerTeacher)} />
             <Row label="Normale Karten pro Lehrer:in (Ø)" value={number.format(r.normalCardsPerTeacher)} />
             <Row label="Specials pro Lehrer:in" value={String(r.specialsPerTeacher)} />
             <Row label="Karten gesamt inkl. Reserve" value={String(r.printCards)} strong />
@@ -155,8 +163,9 @@ export default function CalculatorPage() {
         <div className="card-panel">
           <h2 className="mb-1 font-bold">Details</h2>
           <dl>
-            <Row label="Packs insgesamt" value={String(r.packs)} />
+            <Row label="Packs insgesamt (Schüler:innen × Packs pro Schüler:in)" value={String(r.packs)} />
             <Row label="Karten ohne Reserve" value={String(r.cards)} />
+            <Row label="Lehrerkarten im Set" value={`${cards.length} von ${r.teachers}`} />
             <Row label="Karton-Bögen (aufgerundet)" value={String(r.sheets)} />
             <Row label="Gesamtkosten inkl. Einmalkosten" value={formatEur(r.totalCost)} />
             <Row label="Einnahmen" value={formatEur(r.revenue)} />
@@ -174,7 +183,7 @@ export default function CalculatorPage() {
           )}
           <div className="max-h-72 overflow-auto">
             <table className="w-full text-left text-sm">
-              <thead><tr className="border-b"><th className="py-1">Lehrerkarte</th><th>Typ</th><th className="text-right">Kopien</th></tr></thead>
+              <thead><tr className="border-b"><th className="py-1">Lehrerkarte</th><th>Druckansicht</th><th className="text-right">Kopien</th></tr></thead>
               <tbody>
                 {queue.rows.map((item) => (
                   <tr key={item.cardId} className="border-b border-slate-100">
@@ -187,7 +196,10 @@ export default function CalculatorPage() {
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-slate-500">Gesamt {queue.cardIds.length} Karten auf {r.sheets} Druckbögen (9 Karten pro Bogen). Die Verteilung ist je Druckansicht gleichmäßig; Restkopien gehen an die ersten Karten.</p>
+          <p className="mt-2 text-xs text-slate-500">
+            Pro Lehrerkarte im Durchschnitt: {number.format(r.normalCardsPerTeacher)} normale Karten + {number.format(r.specialsPerTeacher)} Specials.
+            {" "}Gesamt {queue.cardIds.length} Karten auf {r.sheets} Druckbögen (9 Karten pro Bogen). Die Verteilung ist je Druckansicht gleichmäßig; Restkopien gehen an die ersten Karten.
+          </p>
         </div>
       </section>
     </div>

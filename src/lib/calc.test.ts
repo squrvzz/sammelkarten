@@ -16,6 +16,7 @@ const row = (id: string, number: number, cardType: "normal" | "special"): CardRo
 describe("print quantity calculator", () => {
   it("calculates reserve, sheets, per-teacher counts and special probability", () => {
     const result = calculate(DEFAULT_CALCULATOR);
+    expect(result.packs).toBe(300);
     expect(result.cards).toBe(900);
     expect(result.normalCardsPerTeacher).toBe(27.125);
     expect(result.specialsPerTeacher).toBe(1);
@@ -27,8 +28,47 @@ describe("print quantity calculator", () => {
     expect(result.chanceAtLeastOneSpecial).toBeLessThan(1);
   });
 
+  it("calculates total packs and card needs from students and packs per student", () => {
+    const result = calculate({
+      ...DEFAULT_CALCULATOR,
+      students: 10,
+      packsPerStudent: 2,
+      cardsPerPack: 3,
+      teachers: 5,
+      specialsPerTeacher: 1,
+      reservePercent: 0,
+    });
+
+    expect(result.packs).toBe(20);
+    expect(result.cards).toBe(60);
+    expect(result.cardsPerTeacher).toBe(12);
+    expect(result.normalCardsPerTeacher).toBe(11);
+    expect(result.specialsPerTeacher).toBe(1);
+  });
+
+  it("converts break-even packs to students using packs per student", () => {
+    const result = calculate({
+      ...DEFAULT_CALCULATOR,
+      students: 10,
+      packsPerStudent: 2,
+      pricePerPack: 10,
+      oneTimeCosts: 25,
+    });
+
+    expect(result.breakEvenPacks).not.toBeNull();
+    expect(result.breakEvenStudents).toBe(Math.ceil(result.breakEvenPacks! / 2));
+  });
+
   it("queues normal and special variants from the same card designs", () => {
-    const result = calculate({ ...DEFAULT_CALCULATOR, teachers: 1, totalPacks: 1, cardsPerPack: 3, specialsPerTeacher: 1, reservePercent: 0 });
+    const result = calculate({
+      ...DEFAULT_CALCULATOR,
+      students: 1,
+      packsPerStudent: 1,
+      teachers: 1,
+      cardsPerPack: 3,
+      specialsPerTeacher: 1,
+      reservePercent: 0,
+    });
     const queue = buildPrintQueue([
       row("normal-1", 1, "normal"),
       row("normal-2", 2, "normal"),
