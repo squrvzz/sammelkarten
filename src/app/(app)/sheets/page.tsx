@@ -161,7 +161,12 @@ export default function SheetsPage() {
       }
       const filename = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ?? `lehrerkarten-${job}.pdf`;
       downloadBlob(await response.blob(), filename);
-      setMsg({ kind: "ok", text: "Export fertig." });
+      setMsg({
+        kind: "ok",
+        text: job === "calibration"
+          ? `Kalibrierungs-PDF erstellt: Rückseite X ${profile.back_offset_x_mm >= 0 ? "+" : ""}${profile.back_offset_x_mm} mm, Y ${profile.back_offset_y_mm >= 0 ? "+" : ""}${profile.back_offset_y_mm} mm, Skalierung ${profile.back_scale_percent} %.`
+          : "Export fertig.",
+      });
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Export fehlgeschlagen." });
     } finally {
@@ -378,11 +383,39 @@ export default function SheetsPage() {
                         <option value="short">Kurze Kante</option>
                       </select>
                     </label>
-                    <label htmlFor="back-offset-x">Rückseitenversatz horizontal (mm)
-                      <input id="back-offset-x" className="input" type="number" step="0.1" min={-10} max={10} value={profile.back_offset_x_mm} onChange={(e) => setProfile({ ...profile, back_offset_x_mm: Number(e.target.value) || 0 })} />
+                    <label htmlFor="back-offset-x">
+                      Rückseitenversatz horizontal: <output>{profile.back_offset_x_mm > 0 ? "+" : ""}{profile.back_offset_x_mm.toFixed(1)} mm</output>
+                      <input
+                        id="back-offset-x"
+                        className="mt-2 w-full accent-brand"
+                        type="range"
+                        step="0.1"
+                        min={-10}
+                        max={10}
+                        value={profile.back_offset_x_mm}
+                        onChange={(e) => {
+                          setProfile({ ...profile, back_offset_x_mm: Number(e.target.value) });
+                          setSide("through");
+                        }}
+                      />
+                      <span className="flex justify-between text-xs text-slate-500"><span>−10 mm</span><span>0</span><span>+10 mm</span></span>
                     </label>
-                    <label htmlFor="back-offset-y">Rückseitenversatz vertikal (mm)
-                      <input id="back-offset-y" className="input" type="number" step="0.1" min={-10} max={10} value={profile.back_offset_y_mm} onChange={(e) => setProfile({ ...profile, back_offset_y_mm: Number(e.target.value) || 0 })} />
+                    <label htmlFor="back-offset-y">
+                      Rückseitenversatz vertikal: <output>{profile.back_offset_y_mm > 0 ? "+" : ""}{profile.back_offset_y_mm.toFixed(1)} mm</output>
+                      <input
+                        id="back-offset-y"
+                        className="mt-2 w-full accent-brand"
+                        type="range"
+                        step="0.1"
+                        min={-10}
+                        max={10}
+                        value={profile.back_offset_y_mm}
+                        onChange={(e) => {
+                          setProfile({ ...profile, back_offset_y_mm: Number(e.target.value) });
+                          setSide("through");
+                        }}
+                      />
+                      <span className="flex justify-between text-xs text-slate-500"><span>−10 mm</span><span>0</span><span>+10 mm</span></span>
                     </label>
                     <label htmlFor="back-scale">Rückseitige Skalierung (%)
                       <input id="back-scale" className="input" type="number" step="0.1" min={80} max={120} value={profile.back_scale_percent} onChange={(e) => setProfile({ ...profile, back_scale_percent: Number(e.target.value) || 100 })} />

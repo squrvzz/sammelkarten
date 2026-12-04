@@ -14,6 +14,12 @@ describe("print layout geometry", () => {
   it.each(["long", "short"] as const satisfies readonly FlipEdge[])(
     "applies scale across the full sheet and offsets in the viewed direction for %s-edge flip",
     (flipEdge) => {
+      const base = transformBackPointMm(39, 58, {
+        scalePercent: 100,
+        offsetXmm: 0,
+        offsetYmm: 0,
+        flipEdge,
+      });
       const point = transformBackPointMm(39, 58, {
         scalePercent: 101,
         offsetXmm: 1.2,
@@ -27,6 +33,14 @@ describe("print layout geometry", () => {
       expect(point.yMm).toBeCloseTo(
         148.5 + (58 - 148.5) * 1.01 + (flipEdge === "short" ? 0.8 : -0.8),
       );
+      expect(point.xMm - transformBackPointMm(39, 58, {
+        scalePercent: 101, offsetXmm: 0, offsetYmm: -0.8, flipEdge,
+      }).xMm).toBeCloseTo(flipEdge === "long" ? -1.2 : 1.2);
+      expect(point.yMm - transformBackPointMm(39, 58, {
+        scalePercent: 101, offsetXmm: 1.2, offsetYmm: 0, flipEdge,
+      }).yMm).toBeCloseTo(flipEdge === "short" ? 0.8 : -0.8);
+      expect(base.xMm).not.toBe(point.xMm);
+      expect(base.yMm).not.toBe(point.yMm);
     },
   );
 
