@@ -10,7 +10,7 @@ import { useSignedUrls } from "@/lib/useSignedUrls";
 import { CARD_H, CARD_W, defaultPack, formatCardNumber, normalizeCard } from "@/lib/card";
 import { downloadBlob } from "@/lib/export";
 import { expandPrintCopies } from "@/lib/printCopies";
-import { getBleedRect, getCardRect, mirrorIndex, PRINT_LAYOUT } from "@/lib/printLayout";
+import { getBleedRect, getCardRect, mirrorIndex, PRINT_LAYOUT, transformBackPointMm } from "@/lib/printLayout";
 import type { CardRow, PackData, PackRow, PrinterProfile } from "@/lib/types";
 
 const MAX = 9;
@@ -208,8 +208,18 @@ export default function SheetsPage() {
     const scale = back ? profile.back_scale_percent / 100 : 1;
     const widthMm = bleed.widthMm * scale;
     const heightMm = bleed.heightMm * scale;
-    const leftMm = trim.xMm + trim.widthMm / 2 + (back ? profile.back_offset_x_mm : 0) - widthMm / 2;
-    const topMm = trim.yMm + trim.heightMm / 2 + (back ? profile.back_offset_y_mm : 0) - heightMm / 2;
+    const center = transformBackPointMm(
+      trim.xMm + trim.widthMm / 2,
+      trim.yMm + trim.heightMm / 2,
+      {
+        scalePercent: back ? profile.back_scale_percent : 100,
+        offsetXmm: back ? profile.back_offset_x_mm : 0,
+        offsetYmm: back ? profile.back_offset_y_mm : 0,
+        flipEdge: profile.flip_edge,
+      },
+    );
+    const leftMm = center.xMm - widthMm / 2;
+    const topMm = center.yMm - heightMm / 2;
     return (
       <div
         key={`${back ? "back" : "front"}-${index}`}
@@ -383,7 +393,7 @@ export default function SheetsPage() {
                   </div>
                   {canEdit && <button type="button" className="btn-secondary mt-3" onClick={saveProfile}>Profil speichern</button>}
                   {!canEdit && <p className="mt-2 text-xs text-slate-500">Nur Lesezugriff: Profiländerungen gelten nur für diesen Export.</p>}
-                  <p className="mt-2 text-xs font-normal text-slate-500">Versatz und Skalierung verändern nur die Rückseitenkarten, nicht die Schnittmarken. Positive Werte gehen nach rechts bzw. unten. Raster-Standard: 3 mm.</p>
+                  <p className="mt-2 text-xs font-normal text-slate-500">Versatz und Skalierung verändern nur die Rückseitenkarten, nicht die Schnittmarken. Positive X-/Y-Werte verschieben das rückseitige Druckbild beim Gegenlicht nach rechts/unten. Die Skalierung wirkt auf das gesamte Rückseitenraster. Raster-Standard: 3 mm.</p>
                 </fieldset>
               </>
             )}
@@ -405,7 +415,7 @@ export default function SheetsPage() {
             )}
             {queueIds && <p className="rounded-lg bg-blue-50 p-2 text-sm text-blue-900">Druckwarteschlange geladen: {queueIds.length} Karten auf {Math.ceil(queueIds.length / MAX)} Bögen. Vorschau zeigt den ersten Bogen; Export verarbeitet die gesamte Warteschlange.</p>}
             <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
-              <strong>Kalibrieren:</strong> Die Test-PDF hat zwei beschriftete Seiten: Seite 1 ist die Vorderseite, Seite 2 die Rückseite. Doppelseitig bei 100 % ohne Seitenanpassung mit der gewählten Wendekante drucken und das Blatt mit übereinanderliegenden Oberkanten gegen das Licht halten. X-/Y-Versatz und Skalierung werden bereits auf Seite 2 angewendet; in 0,1-mm-Schritten korrigieren, bis Kreuze und 50-mm-Lineale deckungsgleich sind. Dieselben Profilwerte steuern anschließend den Duplexdruck.
+              <strong>Kalibrieren:</strong> Die Test-PDF hat zwei beschriftete Seiten: Seite 1 ist die Vorderseite, Seite 2 die Rückseite. Doppelseitig bei 100 % ohne Seitenanpassung mit der gewählten Wendekante drucken und das Blatt mit übereinanderliegenden Oberkanten gegen das Licht halten. Stimmen die Kreuze in der Mitte, aber außen nicht, die Skalierung ändern. Sind alle Kreuze gleichmäßig verschoben, X-/Y-Versatz in 0,1-mm-Schritten anpassen. Die Achsen beziehen sich auf die Ansicht gegen das Licht. Dieselben Profilwerte steuern anschließend den Duplexdruck.
             </div>
             <p aria-live="polite" className={`text-sm ${msg?.kind === "err" ? "text-red-700" : "text-green-700"}`}>{msg?.text}</p>
           </div>

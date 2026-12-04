@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import CardBack from "@/components/CardBack";
 import CardView from "@/components/CardView";
 import { CARD_H, CARD_W } from "@/lib/card";
-import { applyBackTransformMm, getBleedRect, getCardRect, getCutMarks, mirrorIndex, PRINT_LAYOUT } from "@/lib/printLayout";
+import { getBleedRect, getCardRect, getCutMarks, mirrorIndex, PRINT_LAYOUT, transformBackPointMm } from "@/lib/printLayout";
 import type { PrintJob } from "@/lib/printJobs";
 
 export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontFaces: string }) {
@@ -44,10 +44,18 @@ export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontF
                 const bleed = getBleedRect(row, column, job.profile.gap_mm);
                 const widthMm = bleed.widthMm * scale;
                 const heightMm = bleed.heightMm * scale;
-                const offsetXmm = back ? job.profile.back_offset_x_mm : 0;
-                const offsetYmm = back ? job.profile.back_offset_y_mm : 0;
-                const leftMm = trim.xMm + trim.widthMm / 2 + offsetXmm - widthMm / 2;
-                const topMm = trim.yMm + trim.heightMm / 2 + offsetYmm - heightMm / 2;
+                const center = transformBackPointMm(
+                  trim.xMm + trim.widthMm / 2,
+                  trim.yMm + trim.heightMm / 2,
+                  {
+                    scalePercent: back ? job.profile.back_scale_percent : 100,
+                    offsetXmm: back ? job.profile.back_offset_x_mm : 0,
+                    offsetYmm: back ? job.profile.back_offset_y_mm : 0,
+                    flipEdge: job.profile.flip_edge,
+                  },
+                );
+                const leftMm = center.xMm - widthMm / 2;
+                const topMm = center.yMm - heightMm / 2;
                 const scaleX = widthMm * 96 / 25.4 / CARD_W;
                 const scaleY = heightMm * 96 / 25.4 / CARD_H;
                 const artStyle: CSSProperties = {
@@ -104,66 +112,75 @@ export default function PrintDocument({ job, fontFaces }: { job: PrintJob; fontF
                     const rect = getCardRect(Math.floor(index / PRINT_LAYOUT.columns), index % PRINT_LAYOUT.columns, job.profile.gap_mm);
                     const xMm = rect.xMm + rect.widthMm / 2;
                     const yMm = rect.yMm + rect.heightMm / 2;
-                    const calibrationScale = back ? job.profile.back_scale_percent : 100;
-                    const offsetXmm = back ? job.profile.back_offset_x_mm : 0;
-                    const offsetYmm = back ? job.profile.back_offset_y_mm : 0;
-                    const leftMm = applyBackTransformMm(xMm - 2, xMm, calibrationScale, offsetXmm);
-                    const topMm = applyBackTransformMm(yMm - 2, yMm, calibrationScale, offsetYmm);
-                    const markSizeMm = 4 * calibrationScale / 100;
+                    const transform = {
+                      scalePercent: back ? job.profile.back_scale_percent : 100,
+                      offsetXmm: back ? job.profile.back_offset_x_mm : 0,
+                      offsetYmm: back ? job.profile.back_offset_y_mm : 0,
+                      flipEdge: job.profile.flip_edge,
+                    };
+                    const center = transformBackPointMm(xMm, yMm, transform);
+                    const leftMm = center.xMm - 2 * transform.scalePercent / 100;
+                    const topMm = center.yMm - 2 * transform.scalePercent / 100;
+                    const markSizeMm = 4 * transform.scalePercent / 100;
                     return (
                       <span key={`cross-${index}`}>
-                        <i className="calibration-cross" style={{ left: `${leftMm}mm`, top: `${yMm + offsetYmm}mm`, width: `${markSizeMm}mm` }} />
-                        <i className="calibration-cross calibration-cross-vertical" style={{ left: `${xMm + offsetXmm}mm`, top: `${topMm}mm`, height: `${markSizeMm}mm` }} />
+                        <i className="calibration-cross" style={{ left: `${leftMm}mm`, top: `${center.yMm}mm`, width: `${markSizeMm}mm` }} />
+                        <i className="calibration-cross calibration-cross-vertical" style={{ left: `${center.xMm}mm`, top: `${topMm}mm`, height: `${markSizeMm}mm` }} />
                       </span>
                     );
                   })}
                   {(() => {
-                    const centerCard = getCardRect(1, 1, job.profile.gap_mm);
-                    const anchorXmm = centerCard.xMm + centerCard.widthMm / 2;
-                    const anchorYmm = centerCard.yMm + centerCard.heightMm / 2;
-                    const calibrationScale = back ? job.profile.back_scale_percent : 100;
-                    const offsetXmm = back ? job.profile.back_offset_x_mm : 0;
-                    const offsetYmm = back ? job.profile.back_offset_y_mm : 0;
-                    const rulerStartMm = applyBackTransformMm(
-                      PRINT_LAYOUT.calibrationRulerStartMm, anchorXmm, calibrationScale, offsetXmm,
+                    const transform = {
+                      scalePercent: back ? job.profile.back_scale_percent : 100,
+                      offsetXmm: back ? job.profile.back_offset_x_mm : 0,
+                      offsetYmm: back ? job.profile.back_offset_y_mm : 0,
+                      flipEdge: job.profile.flip_edge,
+                    };
+                    const rulerStart = transformBackPointMm(
+                      PRINT_LAYOUT.calibrationRulerStartMm,
+                      PRINT_LAYOUT.calibrationRulerYmm,
+                      transform,
                     );
-                    const rulerYmm = applyBackTransformMm(
-                      PRINT_LAYOUT.calibrationRulerYmm, anchorYmm, calibrationScale, offsetYmm,
+                    const rulerEnd = transformBackPointMm(
+                      PRINT_LAYOUT.calibrationRulerStartMm + PRINT_LAYOUT.calibrationRulerLengthMm,
+                      PRINT_LAYOUT.calibrationRulerYmm,
+                      transform,
                     );
                     return (
                       <>
                         <div className="ruler-line" style={{
-                          left: `${rulerStartMm}mm`,
-                          top: `${rulerYmm}mm`,
-                          width: `${PRINT_LAYOUT.calibrationRulerLengthMm * calibrationScale / 100}mm`,
+                          left: `${rulerStart.xMm}mm`,
+                          top: `${rulerStart.yMm}mm`,
+                          width: `${rulerEnd.xMm - rulerStart.xMm}mm`,
                         }} />
                   {Array.from({ length: PRINT_LAYOUT.calibrationRulerLengthMm + 1 }, (_, index) => {
                     const heightMm = index % 10 === 0 ? 5 : index % 5 === 0 ? 3 : 1.5;
-                    const tickXmm = applyBackTransformMm(
-                      PRINT_LAYOUT.calibrationRulerStartMm + index, anchorXmm, calibrationScale, offsetXmm,
+                    const tick = transformBackPointMm(
+                      PRINT_LAYOUT.calibrationRulerStartMm + index,
+                      PRINT_LAYOUT.calibrationRulerYmm,
+                      transform,
                     );
                     return (
                       <span key={`tick-${index}`}>
                         <i className="ruler-tick" style={{
-                          left: `${tickXmm}mm`,
-                          top: `${rulerYmm - heightMm * calibrationScale / 100}mm`,
-                          height: `${heightMm * calibrationScale / 100}mm`,
+                          left: `${tick.xMm}mm`,
+                          top: `${tick.yMm - heightMm * transform.scalePercent / 100}mm`,
+                          height: `${heightMm * transform.scalePercent / 100}mm`,
                         }} />
                         {index % 10 === 0 && <b className="ruler-label" style={{
-                          left: `${tickXmm}mm`,
-                          top: `${rulerYmm + calibrationScale / 100}mm`,
+                          left: `${tick.xMm}mm`,
+                          top: `${tick.yMm + transform.scalePercent / 100}mm`,
                         }}>{index}</b>}
                       </span>
                     );
                   })}
                   <span className="ruler-unit" style={{
-                    left: `${applyBackTransformMm(
+                    left: `${transformBackPointMm(
                       PRINT_LAYOUT.calibrationRulerStartMm + PRINT_LAYOUT.calibrationRulerLengthMm + 2,
-                      anchorXmm,
-                      calibrationScale,
-                      offsetXmm,
-                    )}mm`,
-                    top: `${rulerYmm + calibrationScale / 100}mm`,
+                      PRINT_LAYOUT.calibrationRulerYmm,
+                      transform,
+                    ).xMm}mm`,
+                    top: `${rulerStart.yMm + transform.scalePercent / 100}mm`,
                   }}>mm</span>
                       </>
                     );

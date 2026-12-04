@@ -1,19 +1,45 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyBackTransformMm,
   getCardRect,
   getCutMarks,
   getPrintGrid,
   mirrorIndex,
   mirrorPosition,
   PRINT_LAYOUT,
+  transformBackPointMm,
   type FlipEdge,
 } from "./printLayout";
 
 describe("print layout geometry", () => {
-  it("applies millimeter offsets and scale around the card anchor", () => {
-    expect(applyBackTransformMm(80, 105, 101, 1.2)).toBeCloseTo(80.95);
-    expect(applyBackTransformMm(105, 105, 101, 1.2)).toBeCloseTo(106.2);
+  it.each(["long", "short"] as const satisfies readonly FlipEdge[])(
+    "applies scale across the full sheet and offsets in the viewed direction for %s-edge flip",
+    (flipEdge) => {
+      const point = transformBackPointMm(39, 58, {
+        scalePercent: 101,
+        offsetXmm: 1.2,
+        offsetYmm: -0.8,
+        flipEdge,
+      });
+
+      expect(point.xMm).toBeCloseTo(
+        105 + (39 - 105) * 1.01 + (flipEdge === "long" ? -1.2 : 1.2),
+      );
+      expect(point.yMm).toBeCloseTo(
+        148.5 + (58 - 148.5) * 1.01 + (flipEdge === "short" ? 0.8 : -0.8),
+      );
+    },
+  );
+
+  it("moves outer calibration marks when back scale changes", () => {
+    const point = transformBackPointMm(39, 58, {
+      scalePercent: 101,
+      offsetXmm: 0,
+      offsetYmm: 0,
+      flipEdge: "long",
+    });
+
+    expect(point.xMm).not.toBe(39);
+    expect(point.yMm).not.toBe(58);
   });
 
   it("centers a 3x3 grid with 3 mm gaps on A4", () => {

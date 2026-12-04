@@ -29,13 +29,21 @@ export interface PrintRect {
   heightMm: number;
 }
 
-export function applyBackTransformMm(
-  coordinateMm: number,
-  anchorMm: number,
+export interface BackTransform {
   scalePercent: number,
-  offsetMm: number,
-) {
-  return anchorMm + (coordinateMm - anchorMm) * (scalePercent / 100) + offsetMm;
+  offsetXmm: number;
+  offsetYmm: number;
+  flipEdge: FlipEdge;
+}
+
+export function transformBackPointMm(xMm: number, yMm: number, transform: BackTransform) {
+  const scale = transform.scalePercent / 100;
+  return {
+    xMm: PRINT_LAYOUT.pageWidthMm / 2 + (xMm - PRINT_LAYOUT.pageWidthMm / 2) * scale
+      + (transform.flipEdge === "long" ? -transform.offsetXmm : transform.offsetXmm),
+    yMm: PRINT_LAYOUT.pageHeightMm / 2 + (yMm - PRINT_LAYOUT.pageHeightMm / 2) * scale
+      + (transform.flipEdge === "short" ? -transform.offsetYmm : transform.offsetYmm),
+  };
 }
 
 export function getPrintGrid(gapMm: number = PRINT_LAYOUT.defaultGapMm) {
