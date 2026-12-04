@@ -27,20 +27,21 @@ describe("print quantity calculator", () => {
     expect(result.chanceAtLeastOneSpecial).toBeLessThan(1);
   });
 
-  it("distributes queued copies per card type and reports missing designs", () => {
+  it("queues normal and special variants from the same card designs", () => {
     const result = calculate({ ...DEFAULT_CALCULATOR, teachers: 1, totalPacks: 1, cardsPerPack: 3, specialsPerTeacher: 1, reservePercent: 0 });
     const queue = buildPrintQueue([
       row("normal-1", 1, "normal"),
       row("normal-2", 2, "normal"),
       row("special-1", 3, "special"),
     ], result);
-    expect(queue.rows.map(({ cardId, copies }) => [cardId, copies])).toEqual([
-      ["normal-1", 1],
-      ["normal-2", 1],
-      ["special-1", 1],
+    expect(queue.entries).toEqual([
+      { cardId: "normal-1", cardType: "normal" },
+      { cardId: "normal-2", cardType: "normal" },
+      { cardId: "normal-1", cardType: "special" },
     ]);
     expect(queue.cardIds).toHaveLength(3);
     expect(queue.missingSpecialCards).toBe(false);
-    expect(buildPrintQueue([row("normal-1", 1, "normal")], result).missingSpecialCards).toBe(true);
+    expect(buildPrintQueue([], result).missingNormalCards).toBe(true);
+    expect(buildPrintQueue([], result).missingSpecialCards).toBe(true);
   });
 });

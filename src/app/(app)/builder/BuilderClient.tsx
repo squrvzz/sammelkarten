@@ -371,10 +371,10 @@ export default function BuilderClient() {
             </Field>
             <FontScaleControl id="name-font-scale" label="Schriftgröße Name" value={data.nameFontScalePercent} onChange={(value) => patch({ nameFontScalePercent: value })} />
             <Field label="Titel"><input className="input" maxLength={30} value={data.title} onChange={(e) => patch({ title: e.target.value })} /></Field>
-            <Field label="Kartentyp">
+            <Field label="Ansicht in Builder und Druck">
               <select className="input" value={data.cardType} onChange={(e) => patch({ cardType: e.target.value as CardData["cardType"] })}>
-                <option value="normal">Normal</option>
-                <option value="special">Special</option>
+                <option value="normal">Normale Ansicht</option>
+                <option value="special">Special-Ansicht</option>
               </select>
             </Field>
             <Field label="Geduld (HP)"><input className="input" type="number" min={0} max={999} value={data.geduld} onChange={(e) => patch({ geduld: Math.max(0, parseInt(e.target.value || "0", 10)) })} /></Field>

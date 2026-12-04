@@ -71,10 +71,7 @@ export default function CalculatorPage() {
     if (queue.missingNormalCards || queue.missingSpecialCards) {
       setMsg({
         kind: "err",
-        text: `Druckwarteschlange unvollständig: ${[
-          queue.missingNormalCards ? "keine normalen Kartendesigns" : "",
-          queue.missingSpecialCards ? "keine Special-Kartendesigns" : "",
-        ].filter(Boolean).join(", ")}. Markiere Kartentypen im Karteneditor.`,
+        text: "Druckwarteschlange unvollständig: Lege zuerst mindestens eine Karte im Builder an.",
       });
       return;
     }
@@ -83,7 +80,7 @@ export default function CalculatorPage() {
       return;
     }
     try {
-      localStorage.setItem("lk-print-queue", JSON.stringify(queue.cardIds));
+      localStorage.setItem("lk-print-queue", JSON.stringify(queue.entries));
       router.push("/sheets?queue=1");
     } catch (error) {
       setMsg({ kind: "err", text: error instanceof Error ? error.message : "Druckwarteschlange konnte nicht gespeichert werden." });
@@ -173,7 +170,7 @@ export default function CalculatorPage() {
             </button>
           </div>
           {(queue.missingNormalCards || queue.missingSpecialCards) && (
-            <p className="mb-2 text-sm text-amber-800">Damit die Warteschlange vollständig ist, müssen normale und Special-Karten im Karteneditor angelegt sein.</p>
+            <p className="mb-2 text-sm text-amber-800">Lege mindestens eine Karte im Builder an; dieselbe Karte kann in der Druckansicht normal und als Special verwendet werden.</p>
           )}
           <div className="max-h-72 overflow-auto">
             <table className="w-full text-left text-sm">
@@ -190,7 +187,7 @@ export default function CalculatorPage() {
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-slate-500">Gesamt {queue.cardIds.length} Karten auf {r.sheets} Druckbögen (9 Karten pro Bogen). Die Verteilung ist je Kartentyp gleichmäßig; Restkopien gehen an die ersten Karten.</p>
+          <p className="mt-2 text-xs text-slate-500">Gesamt {queue.cardIds.length} Karten auf {r.sheets} Druckbögen (9 Karten pro Bogen). Die Verteilung ist je Druckansicht gleichmäßig; Restkopien gehen an die ersten Karten.</p>
         </div>
       </section>
     </div>

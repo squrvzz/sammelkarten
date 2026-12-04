@@ -10,11 +10,14 @@ import { useSignedUrls } from "@/lib/useSignedUrls";
 import { CARD_H, CARD_W, defaultPack, formatCardNumber, normalizeCard } from "@/lib/card";
 import { downloadBlob } from "@/lib/export";
 import { expandPrintCopies } from "@/lib/printCopies";
+import type { PrintQueueEntry } from "@/lib/calc";
 import { getBleedRect, getCardRect, mirrorIndex, PRINT_LAYOUT, transformBackPointMm } from "@/lib/printLayout";
 import type { CardRow, PackData, PackRow, PrinterProfile } from "@/lib/types";
 
 const MAX = 9;
 type Job = "duplex" | "fronts" | "backs" | "calibration";
+type CardVariant = "normal" | "special";
+type PrintItem = { card: CardRow; cardType: CardVariant };
 
 const EMPTY_PROFILE: PrinterProfile = {
   id: "",
@@ -37,7 +40,8 @@ export default function SheetsPage() {
   const [packId, setPackId] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [copyCounts, setCopyCounts] = useState<Record<string, number>>({});
-  const [queueIds, setQueueIds] = useState<string[] | null>(null);
+  const [queueEntries, setQueueEntries] = useState<PrintQueueEntry[] | null>(null);
+  const [printVariants, setPrintVariants] = useState<Record<string, CardVariant>>({});
   const [q, setQ] = useState("");
   const [rounded, setRounded] = useState(false);
   const [marks, setMarks] = useState(true);
@@ -51,11 +55,26 @@ export default function SheetsPage() {
     try {
       const saved = localStorage.getItem("lk-print-queue");
       const parsed: unknown = saved ? JSON.parse(saved) : null;
-      if (!Array.isArray(parsed) || parsed.some((id) => typeof id !== "string")) {
+      if (!Array.isArray(parsed)) {
         setMsg({ kind: "err", text: "Druckwarteschlange fehlt oder ist ungültig." });
         return;
       }
-      setQueueIds(parsed);
+      if (parsed.every((item) => typeof item === "string")) {
+        setQueueEntries(parsed.map((cardId) => ({ cardId })));
+        return;
+      }
+      if (parsed.some((item) =>
+        !item
+        || typeof item !== "object"
+        || !("cardId" in item)
+        || !("cardType" in item)
+        || typeof item.cardId !== "string"
+        || (item.cardType !== "normal" && item.cardType !== "special")
+      )) {
+        setMsg({ kind: "err", text: "Druckwarteschlange fehlt oder ist ungültig." });
+        return;
+      }
+      setQueueEntries(parsed as PrintQueueEntry[]);
     } catch (error) {
       setMsg({ kind: "err", text: error instanceof Error ? error.message : "Druckwarteschlange konnte nicht geladen werden." });
     }
@@ -90,9 +109,18 @@ export default function SheetsPage() {
   const selectedCards = selected.map((id) => byId.get(id)).filter(Boolean) as CardRow[];
   const chosen = expandPrintCopies(selectedCards, selected.map((id) => copyCounts[id] ?? 1));
   const selectedCopyTotal = selected.reduce((total, id) => total + (copyCounts[id] ?? 1), 0);
-  const queueCards = queueIds?.map((id) => byId.get(id)).filter(Boolean) as CardRow[] | undefined;
-  const exportCards = queueIds ? queueCards ?? [] : chosen;
-  const previewCards = exportCards.slice(0, MAX);
+  const queueItems = queueEntries?.map((entry) => {
+    const card = byId.get(entry.cardId);
+    return card
+      ? { card, cardType: printVariants[card.id] ?? entry.cardType ?? card.data.cardType }
+      : null;
+  }).filter((item): item is PrintItem => item !== null);
+  const manualItems: PrintItem[] = chosen.map((card) => ({
+    card,
+    cardType: printVariants[card.id] ?? card.data.cardType,
+  }));
+  const exportItems = queueEntries ? queueItems ?? [] : manualItems;
+  const previewItems = exportItems.slice(0, MAX);
   const backData: PackData = useMemo(() => {
     const p = packs.find((x) => x.id === packId);
     return { ...defaultPack(), ...(p?.data ?? {}) };
@@ -104,9 +132,9 @@ export default function SheetsPage() {
   }, [cards, q]);
 
   function toggle(id: string) {
-    if (queueIds) {
+    if (queueEntries) {
       localStorage.removeItem("lk-print-queue");
-      setQueueIds(null);
+      setQueueEntries(null);
     }
     if (selected.includes(id)) {
       setSelected((current) => current.filter((item) => item !== id));
@@ -139,8 +167,8 @@ export default function SheetsPage() {
   }
 
   async function run(job: Job) {
-    if (!exportCards.length && job !== "calibration") return;
-    if (queueIds && exportCards.length !== queueIds.length) {
+    if (!exportItems.length && job !== "calibration") return;
+    if (queueEntries && exportItems.length !== queueEntries.length) {
       setMsg({ kind: "err", text: "Mindestens eine Karte aus der Druckwarteschlange ist nicht mehr verfügbar." });
       return;
     }
@@ -152,7 +180,8 @@ export default function SheetsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: job,
-          cardIds: exportCards.map((card) => card.id),
+          cardIds: exportItems.map((item) => item.card.id),
+          cardTypes: exportItems.map((item) => item.cardType),
           packId,
           profile,
           rounded,
@@ -211,7 +240,8 @@ export default function SheetsPage() {
 
   const showBack = side === "back" && withBack;
   const showThrough = side === "through" && withBack;
-  const pageCard = (card: CardRow, index: number, back: boolean) => {
+  const pageCard = (item: PrintItem, index: number, back: boolean) => {
+    const { card } = item;
     const slot = back ? mirrorIndex(index, profile.flip_edge) : index;
     const trim = getCardRect(Math.floor(slot / 3), slot % 3, profile.gap_mm);
     const bleed = getBleedRect(Math.floor(slot / 3), slot % 3, profile.gap_mm);
@@ -246,7 +276,7 @@ export default function SheetsPage() {
         <ScaledBox w={CARD_W} h={CARD_H}>
           {back
             ? <CardBack data={backData} rounded={rounded} />
-            : <CardView data={normalizeCard(card.data)} photoUrl={card.photo_path ? urls[card.photo_path] : null} rounded={rounded} />}
+            : <CardView data={{ ...normalizeCard(card.data), cardType: item.cardType }} photoUrl={card.photo_path ? urls[card.photo_path] : null} rounded={rounded} />}
         </ScaledBox>
       </div>
     );
@@ -275,6 +305,27 @@ export default function SheetsPage() {
                       <span className="truncate">{c.data.name || "Ohne Name"}</span>
                       <span className="ml-auto truncate text-sm text-slate-500">{c.data.subject}</span>
                     </label>
+                    <label className="flex shrink-0 items-center gap-1 text-xs">
+                      Druckansicht
+                      <select
+                        aria-label={`Druckansicht für ${c.data.name || "Karte"}`}
+                        className="rounded border border-slate-300 bg-white px-1 py-1 text-xs"
+                        value={printVariants[c.id] ?? "source"}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setPrintVariants((current) => {
+                            const next = { ...current };
+                            if (value === "source") delete next[c.id];
+                            else next[c.id] = value as CardVariant;
+                            return next;
+                          });
+                        }}
+                      >
+                        <option value="source">Wie im Builder</option>
+                        <option value="normal">Normal</option>
+                        <option value="special">Special</option>
+                      </select>
+                    </label>
                     {on && (
                       <label className="flex shrink-0 items-center gap-1 text-xs">
                         Kopien
@@ -301,35 +352,36 @@ export default function SheetsPage() {
         <section className="space-y-3">
           <div className="card-panel space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-bold">Vorschau ({queueIds ? `${Math.min(queueIds.length, MAX)}/${queueIds.length} Warteschlange` : `${chosen.length}/${MAX}`})</h2>
+              <h2 className="font-bold">Vorschau ({queueEntries ? `${Math.min(queueEntries.length, MAX)}/${queueEntries.length} Warteschlange` : `${chosen.length}/${MAX}`})</h2>
               <div className="flex flex-wrap gap-1" role="tablist" aria-label="Seite">
                 <button role="tab" aria-selected={side === "front"} className={`${side === "front" ? "btn-primary" : "btn-secondary"} px-3 py-1`} onClick={() => setSide("front")}>Vorderseite</button>
                 <button role="tab" aria-selected={showBack} disabled={!withBack} className={`${showBack ? "btn-primary" : "btn-secondary"} px-3 py-1`} onClick={() => setSide("back")}>Rückseite</button>
                 <button role="tab" aria-selected={showThrough} disabled={!withBack} className={`${showThrough ? "btn-primary" : "btn-secondary"} px-3 py-1`} onClick={() => setSide("through")}>Durchlicht</button>
               </div>
-              {queueIds && (
+              {queueEntries && (
                 <button
                   type="button"
                   className="text-sm underline"
-                  onClick={() => { localStorage.removeItem("lk-print-queue"); setQueueIds(null); }}
+                  onClick={() => { localStorage.removeItem("lk-print-queue"); setQueueEntries(null); }}
                 >
                   Warteschlange leeren
                 </button>
               )}
-              {!queueIds && selected.length > 0 && <button className="text-sm underline" onClick={() => { setSelected([]); setCopyCounts({}); }}>Leeren</button>}
+              {!queueEntries && selected.length > 0 && <button className="text-sm underline" onClick={() => { setSelected([]); setCopyCounts({}); }}>Leeren</button>}
             </div>
             <div
               className="relative mx-auto overflow-hidden border border-slate-300 bg-white shadow-inner"
               style={{ aspectRatio: `${PRINT_LAYOUT.pageWidthMm} / ${PRINT_LAYOUT.pageHeightMm}`, maxWidth: 420 }}
             >
-              {(side === "front" || showThrough) && previewCards.map((card, i) => (
+              {(side === "front" || showThrough) && previewItems.map((item, i) => (
                 (() => {
+                  const { card } = item;
                   const bleed = getBleedRect(Math.floor(i / 3), i % 3, profile.gap_mm);
                   return (
                     <button
-                      key={`${card.id}-${i}`}
+                      key={`${card.id}-${item.cardType}-${i}`}
                       type="button"
-                      onClick={() => queueIds ? toggle(card.id) : removeOneCopy(card.id)}
+                      onClick={() => queueEntries ? toggle(card.id) : removeOneCopy(card.id)}
                       className="absolute overflow-hidden"
                       style={{
                         left: `${bleed.xMm / PRINT_LAYOUT.pageWidthMm * 100}%`,
@@ -340,7 +392,7 @@ export default function SheetsPage() {
                       aria-label={`${card.data.name || "Karte"} entfernen`}
                     >
                       <ScaledBox w={CARD_W} h={CARD_H}>
-                        <CardView data={normalizeCard(card.data)} photoUrl={card.photo_path ? urls[card.photo_path] : null} rounded={rounded} />
+                        <CardView data={{ ...normalizeCard(card.data), cardType: item.cardType }} photoUrl={card.photo_path ? urls[card.photo_path] : null} rounded={rounded} />
                       </ScaledBox>
                     </button>
                   );
@@ -351,7 +403,7 @@ export default function SheetsPage() {
                   className={`absolute inset-0 ${showThrough ? "pointer-events-none opacity-50" : ""}`}
                   style={showThrough ? { transform: profile.flip_edge === "long" ? "scaleX(-1)" : "scaleY(-1)", transformOrigin: "center" } : undefined}
                 >
-                  {previewCards.map((card, i) => pageCard(card, i, true))}
+                  {previewItems.map((item, i) => pageCard(item, i, true))}
                 </div>
               )}
             </div>
@@ -478,11 +530,11 @@ export default function SheetsPage() {
             <label className="flex items-center gap-2 font-normal"><input type="checkbox" checked={rounded} onChange={(e) => setRounded(e.target.checked)} /> Abgerundete Kartenecken (sonst bis zum Rand, zum geraden Schneiden)</label>
 
             <div className="flex flex-wrap gap-2">
-              <button className="btn-primary" disabled={!exportCards.length || !!busy} onClick={() => run(withBack ? "duplex" : "fronts")}>
+              <button className="btn-primary" disabled={!exportItems.length || !!busy} onClick={() => run(withBack ? "duplex" : "fronts")}>
                 {busy === "duplex" || busy === "fronts" ? "Erzeuge PDF …" : withBack ? "PDF Duplex" : "PDF Vorderseiten"}
               </button>
-              <button className="btn-secondary" disabled={!exportCards.length || !!busy} onClick={() => run("fronts")}>{busy === "fronts" ? "Erzeuge PDF …" : "PDF Vorderseiten"}</button>
-              {withBack && <button className="btn-secondary" disabled={!exportCards.length || !!busy} onClick={() => run("backs")}>{busy === "backs" ? "Erzeuge PDF …" : "PDF Rückseiten"}</button>}
+              <button className="btn-secondary" disabled={!exportItems.length || !!busy} onClick={() => run("fronts")}>{busy === "fronts" ? "Erzeuge PDF …" : "PDF Vorderseiten"}</button>
+              {withBack && <button className="btn-secondary" disabled={!exportItems.length || !!busy} onClick={() => run("backs")}>{busy === "backs" ? "Erzeuge PDF …" : "PDF Rückseiten"}</button>}
               <button className="btn-secondary" disabled={!!busy} onClick={() => run("calibration")}>{busy === "calibration" ? "Erzeuge Testseite …" : "Kalibrierungsseite"}</button>
             </div>
             {withBack && (
@@ -490,7 +542,7 @@ export default function SheetsPage() {
                 Duplexdruck: <strong>Wenden an der {profile.flip_edge === "long" ? "langen" : "kurzen"} Kante</strong>, Papierformat A4, Skalierung 100 % (keine Seitenanpassung). Das PDF enthält Vorder- und Rückseite abwechselnd.
               </p>
             )}
-            {queueIds && <p className="rounded-lg bg-blue-50 p-2 text-sm text-blue-900">Druckwarteschlange geladen: {queueIds.length} Karten auf {Math.ceil(queueIds.length / MAX)} Bögen. Vorschau zeigt den ersten Bogen; Export verarbeitet die gesamte Warteschlange.</p>}
+            {queueEntries && <p className="rounded-lg bg-blue-50 p-2 text-sm text-blue-900">Druckwarteschlange geladen: {queueEntries.length} Karten auf {Math.ceil(queueEntries.length / MAX)} Bögen. Vorschau zeigt den ersten Bogen; Export verarbeitet die gesamte Warteschlange.</p>}
             <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
               <strong>Kalibrieren:</strong> Die Test-PDF hat zwei beschriftete Seiten: Seite 1 ist die Vorderseite, Seite 2 die Rückseite. Doppelseitig bei 100 % ohne Seitenanpassung mit der gewählten Wendekante drucken und das Blatt mit übereinanderliegenden Oberkanten gegen das Licht halten. Die beiden 50-mm-Lineale prüfen X und Y getrennt: miss jedes Lineal und korrigiere dessen Skalierung mit „aktueller Wert × 50 ÷ gemessene Länge“. Stimmen die Kreuze in der Mitte, aber außen nicht, prüfe die passende Achsenskalierung. Sind alle Kreuze gleichmäßig verschoben, X-/Y-Versatz in 0,1-mm-Schritten anpassen. Die Achsen beziehen sich auf die Ansicht gegen das Licht. Dieselben Profilwerte steuern anschließend den Duplexdruck.
             </div>

@@ -125,6 +125,7 @@ export async function POST(request: Request) {
   let body: {
     mode?: ExportMode;
     cardIds?: string[];
+    cardTypes?: unknown;
     packId?: string;
     profile?: unknown;
     rounded?: boolean;
@@ -145,6 +146,15 @@ export async function POST(request: Request) {
   const cardIds = body.cardIds ?? [];
   if (!Array.isArray(cardIds) || cardIds.length > MAX_PRINT_CARDS || cardIds.some((id) => typeof id !== "string")) {
     return Response.json({ error: "Ungültige Kartenauswahl." }, { status: 400 });
+  }
+  const cardTypes = body.cardTypes;
+  if (
+    cardTypes !== undefined
+    && (!Array.isArray(cardTypes)
+      || cardTypes.length !== cardIds.length
+      || cardTypes.some((type) => type !== "normal" && type !== "special"))
+  ) {
+    return Response.json({ error: "Ungültige Kartenversion." }, { status: 400 });
   }
   if (mode !== "calibration" && cardIds.length === 0) {
     return Response.json({ error: "Wähle mindestens eine Karte aus." }, { status: 400 });
@@ -172,7 +182,11 @@ export async function POST(request: Request) {
         return { id, data: normalizeCard(row.data), photoUrl };
       }));
       const resolvedById = new Map(resolved.map((card) => [card.id, card]));
-      cards = cardIds.map((id) => resolvedById.get(id)!);
+      cards = cardIds.map((id, index) => {
+        const card = resolvedById.get(id)!;
+        const cardType = Array.isArray(cardTypes) ? cardTypes[index] : card.data.cardType;
+        return { ...card, data: { ...card.data, cardType } };
+      });
     }
 
     let pack = defaultPack();

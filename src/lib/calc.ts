@@ -110,15 +110,17 @@ export interface PrintQueueRow {
   copies: number;
 }
 
-export function buildPrintQueue(cards: CardRow[], result: CalcResult) {
-  const normalCards = cards.filter((card) => card.data.cardType !== "special");
-  const specialCards = cards.filter((card) => card.data.cardType === "special");
+export interface PrintQueueEntry {
+  cardId: string;
+  cardType?: "normal" | "special";
+}
 
-  const distribute = (group: CardRow[], totalCopies: number, cardType: PrintQueueRow["cardType"]) => {
-    if (!group.length || totalCopies <= 0) return [];
-    const each = Math.floor(totalCopies / group.length);
-    const remainder = totalCopies % group.length;
-    return group.map((card, index) => ({
+export function buildPrintQueue(cards: CardRow[], result: CalcResult) {
+  const distribute = (totalCopies: number, cardType: PrintQueueRow["cardType"]) => {
+    if (!cards.length || totalCopies <= 0) return [];
+    const each = Math.floor(totalCopies / cards.length);
+    const remainder = totalCopies % cards.length;
+    return cards.map((card, index) => ({
       cardId: card.id,
       cardName: card.data.name || `Karte ${card.number}`,
       cardNumber: card.number,
@@ -128,14 +130,18 @@ export function buildPrintQueue(cards: CardRow[], result: CalcResult) {
   };
 
   const rows = [
-    ...distribute(normalCards, result.normalPrintCards, "normal"),
-    ...distribute(specialCards, result.specialPrintCards, "special"),
+    ...distribute(result.normalPrintCards, "normal"),
+    ...distribute(result.specialPrintCards, "special"),
   ];
+  const entries = rows.flatMap((row) =>
+    Array.from({ length: row.copies }, () => ({ cardId: row.cardId, cardType: row.cardType })),
+  );
   return {
     rows,
-    cardIds: rows.flatMap((row) => Array.from({ length: row.copies }, () => row.cardId)),
-    missingNormalCards: result.normalPrintCards > 0 && normalCards.length === 0,
-    missingSpecialCards: result.specialPrintCards > 0 && specialCards.length === 0,
+    entries,
+    cardIds: entries.map((entry) => entry.cardId),
+    missingNormalCards: result.normalPrintCards > 0 && cards.length === 0,
+    missingSpecialCards: result.specialPrintCards > 0 && cards.length === 0,
   };
 }
 
