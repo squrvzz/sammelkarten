@@ -6,6 +6,7 @@ export type Attack = { name: string; damage: number };
 export type Stat = { label: string; value: string };
 
 export type CardProps = {
+  cardType?: "normal" | "special";
   role: string;            // z. B. "BASIS-LEHRER"
   name: string;            // z. B. "Frau Mustermann"
   patience: number;        // Geduld
@@ -32,7 +33,8 @@ const box = (bg: string): CSSProperties => ({
   justifyContent: "space-between", color: "#fff",
 });
 export function CardFront(p: CardProps) {
-  const accent = p.accent ?? "#0f766e";
+  const isSpecial = p.cardType === "special";
+  const accent = isSpecial ? "#b77908" : p.accent ?? "#0f766e";
   const scale = (p.widthPx ?? 630) / 630;
   const fontSize = (size: number, scalePercent = 100) =>
     Math.round(size * Math.max(70, Math.min(130, scalePercent))) / 100;
@@ -53,32 +55,51 @@ export function CardFront(p: CardProps) {
           width: 630, height: 880, boxSizing: "border-box", padding: 22, borderRadius: 36,
           position: "relative", overflow: "hidden", transform: `scale(${scale})`,
           transformOrigin: "top left", fontFamily: "'Barlow', system-ui, sans-serif",
-          background:
-            "linear-gradient(135deg, #bcd0ff 0%, #f4b8e4 24%, #ffe7a0 48%, #aef0dc 72%, #bcd0ff 100%)",
+          background: isSpecial
+            ? "linear-gradient(135deg, #7a4b08 0%, #f7d978 12%, #fff2bd 24%, #c78b19 38%, #fff4c4 50%, #b8790b 66%, #f8df88 82%, #704308 100%)"
+            : "linear-gradient(135deg, #bcd0ff 0%, #f4b8e4 24%, #ffe7a0 48%, #aef0dc 72%, #bcd0ff 100%)",
+          boxShadow: isSpecial ? "0 0 20px rgba(181, 125, 19, .65), inset 0 0 0 3px #fff0b0" : undefined,
         }}
       >
         <div
           style={{
             position: "absolute", inset: 0,
-            background:
-              "repeating-linear-gradient(115deg, rgba(255,255,255,0) 0px, rgba(255,255,255,0) 22px, rgba(255,255,255,0.55) 30px, rgba(255,255,255,0) 40px)",
+            background: isSpecial
+              ? "repeating-linear-gradient(115deg, rgba(255,255,255,0) 0px, rgba(255,255,255,0) 18px, rgba(255,255,255,.62) 26px, rgba(255,255,255,0) 36px)"
+              : "repeating-linear-gradient(115deg, rgba(255,255,255,0) 0px, rgba(255,255,255,0) 22px, rgba(255,255,255,0.55) 30px, rgba(255,255,255,0) 40px)",
           }}
         />
         <div
           style={{
             position: "relative", height: "100%", boxSizing: "border-box", padding: 18,
-            borderRadius: 16, background: "#f6f1e4", display: "flex",
-            flexDirection: "column", gap: 10,
+            borderRadius: 16,
+            border: isSpecial ? "3px solid #d5a63d" : undefined,
+            background: isSpecial
+              ? "linear-gradient(145deg, #fff8df 0%, #f5e5ad 22%, #fff9e7 48%, #ead28d 72%, #fff3cb 100%)"
+              : "#f6f1e4",
+            display: "flex", flexDirection: "column", gap: 10,
+            boxShadow: isSpecial ? "inset 0 0 0 2px rgba(255,255,255,.8)" : undefined,
           }}
         >
           {/* Kopf */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12 }}>
             <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
-              <div style={{ fontFamily: COND, fontWeight: 700, fontSize: fontSize(20), letterSpacing: "0.14em", color: MUTED }}>
+              {isSpecial && (
+                <div style={{
+                  alignSelf: "flex-start", marginBottom: 3, padding: "2px 10px",
+                  borderRadius: 999, border: "1px solid #b77908",
+                  background: "linear-gradient(90deg, #93600c, #f8dc7d, #a56a08)",
+                  color: "#fff9e4", fontFamily: COND, fontWeight: 800, fontSize: fontSize(15),
+                  letterSpacing: "0.2em", textShadow: "0 1px 2px rgba(72,43,0,.7)",
+                }}>
+                  ✦ SPECIAL ✦
+                </div>
+              )}
+              <div style={{ fontFamily: COND, fontWeight: 700, fontSize: fontSize(20), letterSpacing: "0.14em", color: isSpecial ? "#79520b" : MUTED }}>
                 {p.role}
               </div>
               <div style={{
-                fontFamily: COND, fontWeight: 800, fontSize: fontSize(nameSize, p.nameFontScalePercent), lineHeight: 1, color: INK,
+                fontFamily: COND, fontWeight: 800, fontSize: fontSize(nameSize, p.nameFontScalePercent), lineHeight: 1, color: isSpecial ? "#4c3207" : INK,
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>
                 {p.name}
@@ -86,8 +107,8 @@ export function CardFront(p: CardProps) {
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-                <div style={{ fontFamily: COND, fontWeight: 700, fontSize: fontSize(20), color: MUTED }}>GEDULD</div>
-                <div style={{ fontFamily: COND, fontWeight: 800, fontSize: fontSize(50), lineHeight: 1, color: INK }}>
+                <div style={{ fontFamily: COND, fontWeight: 700, fontSize: fontSize(20), color: isSpecial ? "#79520b" : MUTED }}>GEDULD</div>
+                <div style={{ fontFamily: COND, fontWeight: 800, fontSize: fontSize(50), lineHeight: 1, color: isSpecial ? "#4c3207" : INK }}>
                   {p.patience}
                 </div>
               </div>
@@ -96,6 +117,7 @@ export function CardFront(p: CardProps) {
                   width: 48, height: 48, borderRadius: "50%", background: accent, color: "#fff",
                   display: "flex", alignItems: "center", justifyContent: "center",
                   fontFamily: COND, fontWeight: 800, fontSize: fontSize(30),
+                  boxShadow: isSpecial ? "0 0 0 3px #fff1bd, 0 0 12px rgba(137,88,5,.65)" : undefined,
                 }}
               >
                 Σ
@@ -117,7 +139,10 @@ export function CardFront(p: CardProps) {
                 style={{
                   display: "block", width: "auto", height: "auto",
                   maxWidth: "100%", maxHeight: "100%", boxSizing: "border-box",
-                  objectFit: "contain", border: "6px solid #dce5e7", borderRadius: 10,
+                  objectFit: "contain",
+                  border: isSpecial ? "6px solid #c49327" : "6px solid #dce5e7",
+                  borderRadius: 10,
+                  boxShadow: isSpecial ? "0 0 0 2px #fff1bd, 0 4px 12px rgba(91,58,4,.28)" : undefined,
                 }}
               />
             ) : (
@@ -131,12 +156,16 @@ export function CardFront(p: CardProps) {
           </div>
 
           {/* Info */}
-          <div style={{ background: "#e4dcc6", borderRadius: 6, padding: "6px 12px", textAlign: "center", fontWeight: 600, fontSize: fontSize(18), color: "#2b3a37" }}>
+          <div style={{
+            background: isSpecial ? "linear-gradient(90deg, #e5c76d, #fff2bd, #dfbc56)" : "#e4dcc6",
+            borderRadius: 6, padding: "6px 12px", textAlign: "center",
+            fontWeight: 600, fontSize: fontSize(18), color: isSpecial ? "#573b08" : "#2b3a37",
+          }}>
             {p.info}
           </div>
 
           {/* Defensiv / Offensiv */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
+          {!isSpecial && <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
             <div>
               <div style={head}>DEFENSIV</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -159,10 +188,10 @@ export function CardFront(p: CardProps) {
                 ))}
               </div>
             </div>
-          </div>
+          </div>}
 
           {/* Fuß */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontWeight: 600, fontSize: fontSize(16), color: MUTED }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontWeight: 600, fontSize: fontSize(16), color: isSpecial ? "#79520b" : MUTED }}>
             <div>Illustration: {p.illustrator}</div>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">

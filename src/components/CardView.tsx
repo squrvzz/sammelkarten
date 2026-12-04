@@ -21,6 +21,7 @@ export default function CardView({ data: raw, photoUrl }: CardViewProps) {
 
   return (
     <CardFront
+      cardType={data.cardType}
       role={data.title}
       name={data.name || "Name"}
       patience={data.geduld}
