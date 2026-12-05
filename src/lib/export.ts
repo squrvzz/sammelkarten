@@ -39,12 +39,44 @@ async function waitForImages(root: HTMLElement) {
   );
 }
 
+export function drawImagesOntoCanvas(canvas: HTMLCanvasElement, node: HTMLElement, pixelRatio: number) {
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("PNG-Export konnte nicht erstellt werden.");
+  const nodeRect = node.getBoundingClientRect();
+  for (const image of Array.from(node.querySelectorAll("img"))) {
+    const rect = image.getBoundingClientRect();
+    const style = getComputedStyle(image);
+    const borderLeft = Number.parseFloat(style.borderLeftWidth) || 0;
+    const borderRight = Number.parseFloat(style.borderRightWidth) || 0;
+    const borderTop = Number.parseFloat(style.borderTopWidth) || 0;
+    const borderBottom = Number.parseFloat(style.borderBottomWidth) || 0;
+    const left = (rect.left - nodeRect.left + borderLeft) * pixelRatio;
+    const top = (rect.top - nodeRect.top + borderTop) * pixelRatio;
+    const imageWidth = (rect.width - borderLeft - borderRight) * pixelRatio;
+    const imageHeight = (rect.height - borderTop - borderBottom) * pixelRatio;
+    const radius = Math.max(0, (Number.parseFloat(style.borderTopLeftRadius) || 0) - Math.max(borderLeft, borderTop)) * pixelRatio;
+
+    context.save();
+    context.beginPath();
+    context.moveTo(left + radius, top);
+    context.arcTo(left + imageWidth, top, left + imageWidth, top + imageHeight, radius);
+    context.arcTo(left + imageWidth, top + imageHeight, left, top + imageHeight, radius);
+    context.arcTo(left, top + imageHeight, left, top, radius);
+    context.arcTo(left, top, left + imageWidth, top, radius);
+    context.closePath();
+    context.clip();
+    context.drawImage(image, left, top, imageWidth, imageHeight);
+    context.restore();
+  }
+}
+
 /** Mounts a React element off-screen at its natural size and rasterizes it. */
 export async function renderToCanvas(
   element: ReactElement,
   width: number,
   height: number,
   pixelRatio: number,
+  drawImages = false,
 ): Promise<HTMLCanvasElement> {
   await waitForFonts();
   const host = document.createElement("div");
@@ -57,7 +89,9 @@ export async function renderToCanvas(
     await waitForImages(node);
     fontCssPromise ??= getFontEmbedCSS(node);
     const fontEmbedCSS = await fontCssPromise;
-    return await toCanvas(node, { pixelRatio, width, height, fontEmbedCSS, cacheBust: false });
+    const canvas = await toCanvas(node, { pixelRatio, width, height, fontEmbedCSS, cacheBust: false });
+    if (drawImages) drawImagesOntoCanvas(canvas, node, pixelRatio);
+    return canvas;
   } finally {
     root.unmount();
     host.remove();
@@ -75,6 +109,7 @@ export function renderCardCanvas(
     CARD_W,
     CARD_H,
     pixelRatio,
+    true,
   );
 }
 
