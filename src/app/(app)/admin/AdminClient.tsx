@@ -2,9 +2,16 @@
 
 import { useState, useTransition } from "react";
 import type { Profile, Role } from "@/lib/types";
-import { inviteUser, resetPassword, setActive, setRole } from "./actions";
+import { createEditorAccessLink, inviteUser, resetPassword, revokeEditorAccessLink, setActive, setRole } from "./actions";
 
 const ROLE_LABEL: Record<Role, string> = { admin: "Admin", editor: "Editor", viewer: "Betrachter" };
+
+interface EditorAccessLink {
+  id: string;
+  label: string;
+  created_at: string;
+  revoked_at: string | null;
+}
 
 function generatePassword() {
   const alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -12,7 +19,7 @@ function generatePassword() {
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
 }
 
-export default function AdminClient({ users, meId, serviceKeyConfigured }: { users: Profile[]; meId: string; serviceKeyConfigured: boolean }) {
+export default function AdminClient({ users, links, meId, serviceKeyConfigured }: { users: Profile[]; links: EditorAccessLink[]; meId: string; serviceKeyConfigured: boolean }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [email, setEmail] = useState("");
@@ -20,6 +27,8 @@ export default function AdminClient({ users, meId, serviceKeyConfigured }: { use
   const [password, setPassword] = useState("");
   const [role, setRoleState] = useState<Role>("editor");
   const [shown, setShown] = useState<string | null>(null);
+  const [accessLabel, setAccessLabel] = useState("");
+  const [createdAccessLink, setCreatedAccessLink] = useState<{ label: string; url: string } | null>(null);
 
   function run(fn: () => Promise<{ ok: true } | { ok: false; error: string }>, okText: string, after?: () => void) {
     setMsg(null);
@@ -43,6 +52,91 @@ export default function AdminClient({ users, meId, serviceKeyConfigured }: { use
       )}
 
       <div aria-live="polite">{msg && <p className={`rounded-lg p-2 text-sm ${msg.kind === "ok" ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700"}`}>{msg.text}</p>}</div>
+
+      <section className="card-panel space-y-4">
+        <div>
+          <h2 className="font-bold">Editor-Zugangslink</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Jeder mit diesem Link erhält ohne Passwort Editor-Zugriff. Der Link bleibt aktiv, bis du ihn hier widerrufst. Teile ihn nur privat.
+          </p>
+        </div>
+        <form
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setMsg(null);
+            start(async () => {
+              const result = await createEditorAccessLink(accessLabel);
+              if (!result.ok) {
+                setMsg({ kind: "err", text: result.error });
+                return;
+              }
+              setCreatedAccessLink({
+                label: accessLabel.trim(),
+                url: `${window.location.origin}/access/${result.token}`,
+              });
+              setAccessLabel("");
+              setMsg({ kind: "ok", text: "Editor-Link erstellt. Kopiere ihn jetzt; er wird nur einmal angezeigt." });
+            });
+          }}
+        >
+          <div className="min-w-[220px] flex-1">
+            <label htmlFor="access-label">Name / Zweck</label>
+            <input id="access-label" required maxLength={80} className="input" value={accessLabel} onChange={(e) => setAccessLabel(e.target.value)} />
+          </div>
+          <button className="btn-primary" disabled={pending || !serviceKeyConfigured}>Editor-Link erstellen</button>
+        </form>
+
+        {createdAccessLink && (
+          <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
+            <p className="text-sm font-semibold">Link für „{createdAccessLink.label}“ — jetzt kopieren:</p>
+            <div className="flex flex-wrap gap-2">
+              <input aria-label="Neuer Editor-Link" readOnly className="input min-w-[240px] flex-1 font-mono text-sm" value={createdAccessLink.url} onFocus={(e) => e.currentTarget.select()} />
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  void navigator.clipboard.writeText(createdAccessLink.url)
+                    .then(() => setMsg({ kind: "ok", text: "Editor-Link kopiert." }))
+                    .catch(() => setMsg({ kind: "err", text: "Kopieren nicht möglich. Markiere den Link und kopiere ihn manuell." }));
+                }}
+              >
+                Link kopieren
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-slate-200 bg-slate-50">
+              <tr><th className="p-2">Name</th><th className="p-2">Erstellt</th><th className="p-2">Status</th><th className="p-2">Aktion</th></tr>
+            </thead>
+            <tbody>
+              {links.map((link) => (
+                <tr key={link.id} className="border-b border-slate-100 last:border-0">
+                  <td className="p-2 font-semibold">{link.label}</td>
+                  <td className="p-2">{new Date(link.created_at).toLocaleDateString()}</td>
+                  <td className="p-2">{link.revoked_at ? <span className="text-red-700">widerrufen</span> : <span className="text-green-700">aktiv</span>}</td>
+                  <td className="p-2">
+                    {!link.revoked_at && (
+                      <button
+                        type="button"
+                        className="btn-secondary px-3 py-1"
+                        disabled={pending}
+                        onClick={() => run(() => revokeEditorAccessLink(link.id), "Editor-Link widerrufen.")}
+                      >
+                        Widerrufen
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {links.length === 0 && <tr><td className="p-2 text-slate-500" colSpan={4}>Noch keine Zugangslinks erstellt.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <form
         className="card-panel grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_160px_auto]"

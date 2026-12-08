@@ -24,8 +24,9 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const loggedIn = !!data?.claims;
   const path = request.nextUrl.pathname;
+  const isEditorAccessPath = path.startsWith("/access/") || path.startsWith("/api/editor-access/");
 
-  if (!loggedIn && path !== "/login") {
+  if (!loggedIn && path !== "/login" && !isEditorAccessPath) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";

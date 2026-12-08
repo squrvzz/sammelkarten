@@ -110,6 +110,7 @@ begin
   perform pg_temp.t('anon cannot read profiles', 'err:42501', null, 'anon', 'select * from public.profiles');
   perform pg_temp.t('anon cannot read packs',    'err:42501', null, 'anon', 'select * from public.packs');
   perform pg_temp.t('anon cannot read settings', 'err:42501', null, 'anon', 'select * from public.settings');
+  perform pg_temp.t('anon cannot read editor access links', 'err:42501', null, 'anon', 'select * from public.editor_access_links');
   perform pg_temp.t('anon cannot read printer profiles', 'err:42501', null, 'anon', 'select * from public.printer_profiles');
   perform pg_temp.t('anon sees no photos',       'rows:0',    null, 'anon', $$select * from storage.objects where bucket_id = 'card-photos'$$);
   perform pg_temp.t('anon cannot call role helper', 'err:42501', null, 'anon', 'select public.current_app_role()');

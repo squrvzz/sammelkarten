@@ -1,5 +1,6 @@
 "use server";
 
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -82,5 +83,91 @@ export async function resetPassword(id: string, password: string): Promise<Resul
     if (password.length < 10) throw new Error("Das Passwort braucht mindestens 10 Zeichen.");
     const { error } = await createAdminClient().auth.admin.updateUserById(id, { password });
     if (error) throw new Error(error.message);
+  });
+}
+
+export async function createEditorAccessLink(label: string): Promise<
+  { ok: true; token: string } | { ok: false; error: string }
+> {
+  let userId: string | null = null;
+  try {
+    const { meId } = await requireAdmin();
+    const cleanLabel = label.trim();
+    if (!cleanLabel || cleanLabel.length > 80) throw new Error("Der Name muss zwischen 1 und 80 Zeichen lang sein.");
+
+    const admin = createAdminClient();
+    const id = randomUUID();
+    const token = randomBytes(32).toString("base64url");
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const email = `editor-link-${id}@links.invalid`;
+    const { data: authData, error: authError } = await admin.auth.admin.createUser({
+      email,
+      password: randomBytes(32).toString("base64url"),
+      email_confirm: true,
+    });
+    if (authError || !authData.user) throw new Error(authError?.message ?? "Editor-Zugang konnte nicht angelegt werden.");
+    userId = authData.user.id;
+
+    const { error: profileError } = await admin.from("profiles").insert({
+      id: userId,
+      email,
+      display_name: `Link: ${cleanLabel}`,
+      role: "editor",
+      active: true,
+    });
+    if (profileError) throw new Error(profileError.message);
+
+    const { error: linkError } = await admin.from("editor_access_links").insert({
+      token_hash: tokenHash,
+      label: cleanLabel,
+      user_id: userId,
+      created_by: meId,
+    });
+    if (linkError) throw new Error(linkError.message);
+
+    revalidatePath("/admin");
+    return { ok: true, token };
+  } catch (e) {
+    if (userId) {
+      const { error } = await createAdminClient().auth.admin.deleteUser(userId);
+      if (error) console.error("Temporäres Editor-Konto konnte nicht entfernt werden:", error);
+    }
+    return { ok: false, error: e instanceof Error ? e.message : "Unbekannter Fehler." };
+  }
+}
+
+export async function revokeEditorAccessLink(id: string): Promise<Result> {
+  return guard(async () => {
+    await requireAdmin();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      throw new Error("Ungültiger Link.");
+    }
+    const admin = createAdminClient();
+    const { data: link, error: findError } = await admin
+      .from("editor_access_links")
+      .select("id,user_id")
+      .eq("id", id)
+      .is("revoked_at", null)
+      .maybeSingle();
+    if (findError || !link) throw new Error(findError?.message ?? "Der Link ist bereits widerrufen oder wurde nicht gefunden.");
+
+    const { data: profile, error: profileError } = await admin
+      .from("profiles")
+      .update({ active: false })
+      .eq("id", link.user_id)
+      .eq("active", true)
+      .select("id")
+      .maybeSingle();
+    if (profileError || !profile) throw new Error(profileError?.message ?? "Editor-Konto konnte nicht deaktiviert werden.");
+
+    const { error: revokeError } = await admin
+      .from("editor_access_links")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("id", id)
+      .is("revoked_at", null);
+    if (revokeError) throw new Error(revokeError.message);
+
+    const { error: banError } = await admin.auth.admin.updateUserById(link.user_id, { ban_duration: "876000h" });
+    if (banError) throw new Error(banError.message);
   });
 }
