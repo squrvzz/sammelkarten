@@ -124,6 +124,7 @@ export default function BuilderClient() {
   const [dirty, setDirty] = useState(false);
   const [exporting, setExporting] = useState(false);
   const loadedRef = useRef(false);
+  const previewRef = useRef<HTMLElement>(null);
 
   const urls = useSignedUrls([photoPath]);
   const photoUrl = pending?.dataUrl ?? (photoPath ? urls[photoPath] : null) ?? null;
@@ -320,6 +321,12 @@ export default function BuilderClient() {
     setExporting(true);
     try {
       let dataUrl = pending?.dataUrl ?? null;
+      const previewImage = previewRef.current?.querySelector("img");
+      if (!dataUrl && previewImage?.complete && previewImage.naturalWidth > 0) {
+        const source = previewImage.currentSrc || previewImage.src;
+        if (source.startsWith("data:")) dataUrl = source;
+        else if (!photoPath) dataUrl = await urlToDataUrl(source);
+      }
       if (!dataUrl && photoPath) {
         const { data: signedPhoto, error } = await supabase.storage
           .from("card-photos")
@@ -500,7 +507,7 @@ export default function BuilderClient() {
       </form>
 
       {/* ------------------------------------------------ preview */}
-      <aside className="lg:sticky lg:top-16 lg:self-start">
+      <aside ref={previewRef} className="lg:sticky lg:top-16 lg:self-start">
         <div className="card-panel">
           <ScaledBox w={CARD_W} h={CARD_H}>
             <CardView data={data} photoUrl={photoUrl} />
