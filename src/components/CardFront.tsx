@@ -28,7 +28,7 @@ const MUTED = "#3b4a47";
 const COND = "'Barlow Condensed', sans-serif";
 
 const box = (bg: string): CSSProperties => ({
-  height: 74, boxSizing: "border-box", padding: "10px 14px 8px", borderRadius: 10,
+  height: 74, boxSizing: "border-box", padding: "8px 14px 6px", borderRadius: 10,
   background: bg, display: "flex", flexDirection: "column",
   justifyContent: "space-between", color: "#fff",
 });
@@ -40,6 +40,8 @@ export function CardFront(p: CardProps) {
     Math.round(size * Math.max(70, Math.min(130, scalePercent))) / 100;
   const attackFontScale = (index: number) => p.attackFontScalePercents?.[index] ?? 100;
   const defenseFontScale = (index: number) => p.defenseFontScalePercents?.[index] ?? 100;
+  const defenseValueFontSize = (index: number, value: string) =>
+    Math.max(18, Math.round(Math.min(fontSize(42, defenseFontScale(index)), 500 / Math.max(1, value.length)) * 10) / 10);
   const num: CSSProperties = {
     alignSelf: "flex-end", fontFamily: COND, fontWeight: 800, fontSize: fontSize(42), lineHeight: 0.9,
   };
@@ -173,7 +175,18 @@ export function CardFront(p: CardProps) {
                 {p.defense.map((d, index) => (
                   <div key={d.label} style={box(INK)}>
                     <div style={{ fontWeight: 600, fontSize: fontSize(18, defenseFontScale(index)), lineHeight: 1 }}>{d.label}</div>
-                    <div style={{ ...num, fontSize: fontSize(42, defenseFontScale(index)) }}>{d.value}</div>
+                    <div style={{
+                      ...num,
+                      minWidth: 0,
+                      maxWidth: "100%",
+                      fontSize: defenseValueFontSize(index, d.value),
+                      lineHeight: 0.8,
+                      maxHeight: "1.6em",
+                      overflowWrap: "anywhere",
+                      textAlign: "right",
+                    }}>
+                      {d.value}
+                    </div>
                   </div>
                 ))}
               </div>

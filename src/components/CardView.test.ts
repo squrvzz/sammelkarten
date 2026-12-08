@@ -67,6 +67,18 @@ describe("CardView", () => {
     expect(markup).toContain("font-size:23.4px");
   });
 
+  it("fits long defense values inside the stat box", () => {
+    const data = defaultCard();
+    data.resistance = "Schleimen und Betteln";
+    const markup = renderToStaticMarkup(createElement(CardView, { data }));
+
+    expect(markup).toContain("Schleimen und Betteln");
+    expect(markup).toContain("font-size:23.8px");
+    expect(markup).toContain("max-height:1.6em");
+    expect(markup).toContain("overflow-wrap:anywhere");
+    expect(markup).toContain("text-align:right");
+  });
+
   it("maps legacy global font size onto cards without field-specific settings", () => {
     const data = normalizeCard({ fontScalePercent: 115 });
     expect(data.nameFontScalePercent).toBe(115);
