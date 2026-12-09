@@ -79,6 +79,7 @@ export function CardFront(p: CardProps) {
             position: "relative", height: "100%", boxSizing: "border-box", padding: 18,
             borderRadius: 16,
             border: isSpecial ? `2px solid ${SPECIAL_GOLD}` : undefined,
+            textAlign: "left",
             background: isSpecial
               ? "linear-gradient(150deg, #302714 0%, #17150f 52%, #2a2111 100%)"
               : "#f6f1e4",
