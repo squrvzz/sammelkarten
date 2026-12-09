@@ -22,7 +22,8 @@ export default function CardBack({ data, rounded = true }: { data: PackData; rou
         height: CARD_H,
         borderRadius: rounded ? 36 : 0,
         background: `${SHINE}, ${HOLO_GRADIENT}`,
-        padding: 0,
+        // gleicher 22-px-Holo-Rahmen wie die Vorderseite, damit die Kanten übereinstimmen
+        padding: 22,
         boxSizing: "border-box",
         position: "relative",
         overflow: "hidden",
@@ -35,7 +36,7 @@ export default function CardBack({ data, rounded = true }: { data: PackData; rou
         style={{
           width: "100%",
           height: "100%",
-          borderRadius: 0,
+          borderRadius: 16,
           boxSizing: "border-box",
           position: "relative",
           overflow: "hidden",
@@ -44,7 +45,7 @@ export default function CardBack({ data, rounded = true }: { data: PackData; rou
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "62px 56px",
+          padding: "56px 44px",
         }}
       >
         {/* diagonal pattern */}

@@ -1,8 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import CardBack from "./CardBack";
 import CardView from "./CardView";
-import { defaultCard, normalizeCard } from "../lib/card";
+import { defaultCard, defaultPack, normalizeCard } from "../lib/card";
 
 describe("CardView", () => {
   it("maps existing card data to CardFront without rendering retired fields", () => {
@@ -106,5 +107,20 @@ describe("CardView", () => {
     expect(markup).not.toContain("Hidden weakness");
     expect(normalMarkup).not.toContain("SPECIAL EDITION");
     expect(normalMarkup).not.toContain("radial-gradient(ellipse at center");
+  });
+
+  it("uses the same corner radius on front and back, controlled by rounded", () => {
+    const data = defaultCard(1, 20);
+    const pack = defaultPack();
+    // outer card radius is either 36 (rounded) or 0; inner elements use other values
+    const radius = (markup: string) => /border-radius:(36|0)(?:px)?[;"]/.exec(markup)?.[1];
+    for (const rounded of [true, false]) {
+      const front = renderToStaticMarkup(createElement(CardView, { data, rounded }));
+      const back = renderToStaticMarkup(createElement(CardBack, { data: pack, rounded }));
+      expect(radius(front)).toBe(rounded ? "36" : "0");
+      expect(radius(back)).toBe(radius(front));
+    }
+    const defaults = renderToStaticMarkup(createElement(CardView, { data }));
+    expect(radius(defaults)).toBe("36");
   });
 });

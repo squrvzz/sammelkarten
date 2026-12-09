@@ -9,11 +9,11 @@ export interface CardViewProps {
   data: Partial<CardData>;
   /** Already resolved image URL or data URL */
   photoUrl?: string | null;
-  /** Kept for existing print-sheet call sites. */
+  /** false = eckig bis zum Rand (muss zur Rückseite passen). */
   rounded?: boolean;
 }
 
-export default function CardView({ data: raw, photoUrl }: CardViewProps) {
+export default function CardView({ data: raw, photoUrl, rounded = true }: CardViewProps) {
   const data = normalizeCard(raw);
   const info = [data.subject, data.room, data.quote ? `„${data.quote}“` : ""]
     .filter(Boolean)
@@ -22,6 +22,7 @@ export default function CardView({ data: raw, photoUrl }: CardViewProps) {
   return (
     <CardFront
       cardType={data.cardType}
+      rounded={rounded}
       role={data.title}
       name={data.name || "Name"}
       patience={data.geduld}

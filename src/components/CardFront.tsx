@@ -21,6 +21,7 @@ export type CardProps = {
   attackFontScalePercents?: [number, number];
   defenseFontScalePercents?: [number, number];
   widthPx?: number;        // Anzeigebreite, Höhe folgt (Standard 630)
+  rounded?: boolean;       // abgerundete Ecken (Standard true); false = bis zum Rand, wie die Rückseite
 };
 
 const INK = "#10201e";
@@ -57,7 +58,7 @@ export function CardFront(p: CardProps) {
     <div style={{ width: 630 * scale, height: 880 * scale }}>
       <div
         style={{
-          width: 630, height: 880, boxSizing: "border-box", padding: 22, borderRadius: 36,
+          width: 630, height: 880, boxSizing: "border-box", padding: 22, borderRadius: p.rounded === false ? 0 : 36,
           position: "relative", overflow: "hidden", transform: `scale(${scale})`,
           transformOrigin: "top left", fontFamily: "'Barlow', system-ui, sans-serif",
           background: isSpecial
