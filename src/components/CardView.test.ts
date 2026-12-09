@@ -88,18 +88,22 @@ describe("CardView", () => {
     expect(data.resistanceFontScalePercent).toBe(115);
   });
 
-  it("uses a gold special design without defensive or offensive sections", () => {
+  it("uses a framed gold special design without defensive or offensive sections", () => {
     const data = defaultCard();
     data.cardType = "special";
     data.attacks[0].name = "Hidden attack";
     data.weakness = "Hidden weakness";
     const markup = renderToStaticMarkup(createElement(CardView, { data }));
+    const normalMarkup = renderToStaticMarkup(createElement(CardView, { data: defaultCard() }));
 
     expect(markup).toContain("SPECIAL");
-    expect(markup).toContain("#f7d978");
+    expect(markup).toContain("#e6c46a");
+    expect(markup).toContain("radial-gradient(ellipse at center");
     expect(markup).not.toContain("DEFENSIV");
     expect(markup).not.toContain("OFFENSIV");
     expect(markup).not.toContain("Hidden attack");
     expect(markup).not.toContain("Hidden weakness");
+    expect(normalMarkup).not.toContain("SPECIAL EDITION");
+    expect(normalMarkup).not.toContain("radial-gradient(ellipse at center");
   });
 });

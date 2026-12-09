@@ -26,6 +26,9 @@ export type CardProps = {
 const INK = "#10201e";
 const MUTED = "#3b4a47";
 const COND = "'Barlow Condensed', sans-serif";
+const SPECIAL_GOLD = "#e6c46a";
+const SPECIAL_IVORY = "#fff4d2";
+const SPECIAL_INK = "#211a0b";
 
 const box = (bg: string): CSSProperties => ({
   height: 74, boxSizing: "border-box", padding: "8px 14px 6px", borderRadius: 10,
@@ -49,7 +52,7 @@ export function CardFront(p: CardProps) {
     fontFamily: COND, fontWeight: 700, fontSize: fontSize(16), letterSpacing: "0.18em",
     color: MUTED, marginBottom: 6,
   };
-  const nameSize = Math.max(20, Math.min(50, 350 / (Math.max(1, p.name.length) * 0.47)));
+  const nameSize = Math.max(20, Math.min(50, (isSpecial ? 240 : 350) / (Math.max(1, p.name.length) * 0.47)));
   return (
     <div style={{ width: 630 * scale, height: 880 * scale }}>
       <div
@@ -58,16 +61,16 @@ export function CardFront(p: CardProps) {
           position: "relative", overflow: "hidden", transform: `scale(${scale})`,
           transformOrigin: "top left", fontFamily: "'Barlow', system-ui, sans-serif",
           background: isSpecial
-            ? "linear-gradient(135deg, #7a4b08 0%, #f7d978 12%, #fff2bd 24%, #c78b19 38%, #fff4c4 50%, #b8790b 66%, #f8df88 82%, #704308 100%)"
+            ? "linear-gradient(145deg, #fff1bd 0%, #a87920 9%, #f8e3a0 18%, #6c4a13 34%, #edcf75 50%, #805817 66%, #f8e6a9 82%, #795317 100%)"
             : "linear-gradient(135deg, #bcd0ff 0%, #f4b8e4 24%, #ffe7a0 48%, #aef0dc 72%, #bcd0ff 100%)",
-          boxShadow: isSpecial ? "0 0 20px rgba(181, 125, 19, .65), inset 0 0 0 3px #fff0b0" : undefined,
+          boxShadow: isSpecial ? "inset 0 0 0 2px rgba(255,244,210,.9), inset 0 0 0 7px rgba(60,39,7,.82)" : undefined,
         }}
       >
         <div
           style={{
             position: "absolute", inset: 0,
             background: isSpecial
-              ? "repeating-linear-gradient(115deg, rgba(255,255,255,0) 0px, rgba(255,255,255,0) 18px, rgba(255,255,255,.62) 26px, rgba(255,255,255,0) 36px)"
+              ? "repeating-linear-gradient(125deg, transparent 0px, transparent 34px, rgba(255,255,255,.12) 36px, transparent 38px, transparent 58px)"
               : "repeating-linear-gradient(115deg, rgba(255,255,255,0) 0px, rgba(255,255,255,0) 22px, rgba(255,255,255,0.55) 30px, rgba(255,255,255,0) 40px)",
           }}
         />
@@ -75,12 +78,12 @@ export function CardFront(p: CardProps) {
           style={{
             position: "relative", height: "100%", boxSizing: "border-box", padding: 18,
             borderRadius: 16,
-            border: isSpecial ? "3px solid #d5a63d" : undefined,
+            border: isSpecial ? `2px solid ${SPECIAL_GOLD}` : undefined,
             background: isSpecial
-              ? "linear-gradient(145deg, #fff8df 0%, #f5e5ad 22%, #fff9e7 48%, #ead28d 72%, #fff3cb 100%)"
+              ? "linear-gradient(150deg, #302714 0%, #17150f 52%, #2a2111 100%)"
               : "#f6f1e4",
             display: "flex", flexDirection: "column", gap: 10,
-            boxShadow: isSpecial ? "inset 0 0 0 2px rgba(255,255,255,.8)" : undefined,
+            boxShadow: isSpecial ? "inset 0 0 0 1px rgba(255,244,210,.45)" : undefined,
           }}
         >
           {/* Kopf */}
@@ -88,20 +91,21 @@ export function CardFront(p: CardProps) {
             <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
               {isSpecial && (
                 <div style={{
-                  alignSelf: "flex-start", marginBottom: 3, padding: "2px 10px",
-                  borderRadius: 999, border: "1px solid #b77908",
-                  background: "linear-gradient(90deg, #93600c, #f8dc7d, #a56a08)",
-                  color: "#fff9e4", fontFamily: COND, fontWeight: 800, fontSize: fontSize(15),
-                  letterSpacing: "0.2em", textShadow: "0 1px 2px rgba(72,43,0,.7)",
+                  alignSelf: "flex-start", marginBottom: 4, padding: "4px 12px",
+                  borderRadius: 4, border: `1px solid ${SPECIAL_GOLD}`,
+                  background: "linear-gradient(110deg, #5b4317, #ddbd63 48%, #70521a)",
+                  color: SPECIAL_INK, fontFamily: COND, fontWeight: 800, fontSize: fontSize(15),
+                  letterSpacing: "0.2em",
+                  boxShadow: "inset 0 1px rgba(255,255,255,.55), 0 2px 5px rgba(0,0,0,.35)",
                 }}>
-                  ✦ SPECIAL ✦
+                  ✦ SPECIAL EDITION ✦
                 </div>
               )}
-              <div style={{ fontFamily: COND, fontWeight: 700, fontSize: fontSize(20), letterSpacing: "0.14em", color: isSpecial ? "#79520b" : MUTED }}>
+              <div style={{ fontFamily: COND, fontWeight: 700, fontSize: fontSize(20), letterSpacing: "0.14em", color: isSpecial ? SPECIAL_GOLD : MUTED }}>
                 {p.role}
               </div>
               <div style={{
-                fontFamily: COND, fontWeight: 800, fontSize: fontSize(nameSize, p.nameFontScalePercent), lineHeight: 1, color: isSpecial ? "#4c3207" : INK,
+                fontFamily: COND, fontWeight: 800, fontSize: fontSize(nameSize, p.nameFontScalePercent), lineHeight: 1, color: isSpecial ? SPECIAL_IVORY : INK,
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>
                 {p.name}
@@ -109,17 +113,18 @@ export function CardFront(p: CardProps) {
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-                <div style={{ fontFamily: COND, fontWeight: 700, fontSize: fontSize(20), color: isSpecial ? "#79520b" : MUTED }}>GEDULD</div>
-                <div style={{ fontFamily: COND, fontWeight: 800, fontSize: fontSize(50), lineHeight: 1, color: isSpecial ? "#4c3207" : INK }}>
+                <div style={{ fontFamily: COND, fontWeight: 700, fontSize: fontSize(20), color: isSpecial ? SPECIAL_GOLD : MUTED }}>GEDULD</div>
+                <div style={{ fontFamily: COND, fontWeight: 800, fontSize: fontSize(50), lineHeight: 1, color: isSpecial ? SPECIAL_IVORY : INK }}>
                   {p.patience}
                 </div>
               </div>
               <div
                 style={{
-                  width: 48, height: 48, borderRadius: "50%", background: accent, color: "#fff",
+                  width: 48, height: 48, borderRadius: "50%", background: isSpecial ? `linear-gradient(145deg, #fff1bd, ${SPECIAL_GOLD} 48%, #9a7020)` : accent, color: isSpecial ? SPECIAL_INK : "#fff",
                   display: "flex", alignItems: "center", justifyContent: "center",
                   fontFamily: COND, fontWeight: 800, fontSize: fontSize(30),
-                  boxShadow: isSpecial ? "0 0 0 3px #fff1bd, 0 0 12px rgba(137,88,5,.65)" : undefined,
+                  border: isSpecial ? "1px solid #fff1bd" : undefined,
+                  boxShadow: isSpecial ? "0 0 0 3px rgba(230,196,106,.22), 0 3px 8px rgba(0,0,0,.45)" : undefined,
                 }}
               >
                 Σ
@@ -132,6 +137,12 @@ export function CardFront(p: CardProps) {
             style={{
               flex: 1, minHeight: 240, minWidth: 0, display: "flex",
               alignItems: "center", justifyContent: "center",
+              ...(isSpecial ? {
+                boxSizing: "border-box", padding: 14, borderRadius: 12,
+                border: `1px solid ${SPECIAL_GOLD}`,
+                background: "radial-gradient(ellipse at center, rgba(230,196,106,.2), rgba(230,196,106,.04) 58%, rgba(12,11,8,.35)), repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0px, rgba(255,255,255,.025) 1px, transparent 1px, transparent 9px)",
+                boxShadow: "inset 0 0 18px rgba(0,0,0,.4), 0 3px 10px rgba(0,0,0,.25)",
+              } : {}),
             }}
           >
             {p.photoUrl ? (
@@ -142,16 +153,18 @@ export function CardFront(p: CardProps) {
                   display: "block", width: "auto", height: "auto",
                   maxWidth: "100%", maxHeight: "100%", boxSizing: "border-box",
                   objectFit: "contain",
-                  border: isSpecial ? "6px solid #c49327" : "6px solid #dce5e7",
+                  border: isSpecial ? `6px solid ${SPECIAL_GOLD}` : "6px solid #dce5e7",
                   borderRadius: 10,
-                  boxShadow: isSpecial ? "0 0 0 2px #fff1bd, 0 4px 12px rgba(91,58,4,.28)" : undefined,
+                  boxShadow: isSpecial ? "0 0 0 2px rgba(255,244,210,.55), 0 5px 16px rgba(0,0,0,.5)" : undefined,
                 }}
               />
             ) : (
               <div
                 style={{
                   width: "100%", height: "100%", borderRadius: 10,
-                  background: "repeating-linear-gradient(135deg, #cfe8e2 0px, #cfe8e2 16px, #bfe0d8 16px, #bfe0d8 32px)",
+                  background: isSpecial
+                    ? "radial-gradient(circle at center, rgba(230,196,106,.2), transparent 58%), repeating-linear-gradient(135deg, #302714 0px, #302714 16px, #272114 16px, #272114 32px)"
+                    : "repeating-linear-gradient(135deg, #cfe8e2 0px, #cfe8e2 16px, #bfe0d8 16px, #bfe0d8 32px)",
                 }}
               />
             )}
@@ -159,10 +172,11 @@ export function CardFront(p: CardProps) {
 
           {/* Info */}
           <div style={{
-            background: isSpecial ? "linear-gradient(90deg, #e5c76d, #fff2bd, #dfbc56)" : "#e4dcc6",
-            minWidth: 0, borderRadius: 6, padding: "6px 12px", textAlign: "center",
+            background: isSpecial ? "linear-gradient(110deg, #4a3816, #71551d 50%, #3a2a12)" : "#e4dcc6",
+            border: isSpecial ? `1px solid ${SPECIAL_GOLD}` : undefined,
+            minWidth: 0, borderRadius: 6, padding: "8px 12px", textAlign: "center",
             overflowWrap: "anywhere", lineHeight: 1.15,
-            fontWeight: 600, fontSize: fontSize(18), color: isSpecial ? "#573b08" : "#2b3a37",
+            fontWeight: 600, fontSize: fontSize(18), color: isSpecial ? SPECIAL_IVORY : "#2b3a37",
           }}>
             {p.info}
           </div>
@@ -205,13 +219,13 @@ export function CardFront(p: CardProps) {
           </div>}
 
           {/* Fuß */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontWeight: 600, fontSize: fontSize(16), color: isSpecial ? "#79520b" : MUTED }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontWeight: 600, fontSize: fontSize(16), color: isSpecial ? SPECIAL_IVORY : MUTED }}>
             <div>Illustration: {p.illustrator}</div>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18l-6.5 4 1.7-7.4-5.7-5 7.5-.7z" fill={accent} />
+                <path d="M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18l-6.5 4 1.7-7.4-5.7-5 7.5-.7z" fill={isSpecial ? SPECIAL_GOLD : accent} />
               </svg>
-              <div>{p.number}</div>
+              <div style={{ color: isSpecial ? SPECIAL_GOLD : undefined }}>{p.number}</div>
             </div>
           </div>
         </div>
