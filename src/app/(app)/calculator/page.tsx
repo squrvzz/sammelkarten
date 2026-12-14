@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useCanEdit, useProfile } from "@/components/ProfileProvider";
+import { loadSavedPrintQueue, saveSavedPrintQueue } from "../admin/actions";
 import { loadSetting, saveSetting } from "@/lib/settings";
 import { DEFAULT_CALCULATOR } from "@/lib/card";
 import { buildPrintQueue, calculate, formatEur, formatEur4, type PrintQueueRow } from "@/lib/calc";
@@ -40,12 +41,20 @@ function Row({ label, value, strong, tone }: { label: string; value: string; str
 export default function CalculatorPage() {
   const canEdit = useCanEdit();
   const isAdmin = useProfile().role === "admin";
+  const [queueLoadPending, startQueueLoad] = useTransition();
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [s, setS] = useState<CalculatorSettings>(DEFAULT_CALCULATOR);
   const [cards, setCards] = useState<CardRow[]>([]);
   const [editableQueueRows, setEditableQueueRows] = useState<PrintQueueRow[] | null>(null);
+  const [queueDirty, setQueueDirty] = useState(false);
+  const [savedQueueLoaded, setSavedQueueLoaded] = useState(false);
+  const [queueSaving, setQueueSaving] = useState(false);
+  const [newCardId, setNewCardId] = useState("");
+  const [newCardType, setNewCardType] = useState<"normal" | "special">("normal");
+  const [newCardCopies, setNewCardCopies] = useState("1");
   const [loaded, setLoaded] = useState(false);
+  const [cardsLoadFailed, setCardsLoadFailed] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
@@ -59,7 +68,10 @@ export default function CalculatorPage() {
         ? { ...settings, packsPerStudent: oldTotalPacks / settings.students }
         : settings;
       setS({ ...migrated, totalPacks: Math.round(migrated.students * migrated.packsPerStudent) });
-      if (result.error) setMsg({ kind: "err", text: `Karten konnten nicht geladen werden: ${result.error.message}` });
+      if (result.error) {
+        setCardsLoadFailed(true);
+        setMsg({ kind: "err", text: `Karten konnten nicht geladen werden: ${result.error.message}` });
+      }
       setCards((result.data as CardRow[]) ?? []);
       setLoaded(true);
     }).catch((error: unknown) => {
@@ -68,17 +80,61 @@ export default function CalculatorPage() {
     });
   }, [supabase]);
 
+  useEffect(() => {
+    if (!loaded) return;
+    if (!isAdmin) {
+      setSavedQueueLoaded(true);
+      return;
+    }
+
+    let cancelled = false;
+    startQueueLoad(async () => {
+      try {
+        const result = await loadSavedPrintQueue();
+        if (cancelled) return;
+        if (!result.ok) {
+          setMsg({ kind: "err", text: result.error });
+        } else if (result.rows !== null) {
+          const cardsById = new Map(cards.map((card) => [card.id, card]));
+          const unavailable = result.rows.some((row) => !cardsById.has(row.cardId));
+          setEditableQueueRows(result.rows.flatMap((row) => {
+            const card = cardsById.get(row.cardId);
+            return card ? [{
+              cardId: row.cardId,
+              cardName: card.data.name || `Karte ${card.number}`,
+              cardNumber: card.number,
+              cardType: row.cardType,
+              copies: row.copies,
+            }] : [];
+          }));
+          setQueueDirty(unavailable);
+          if (unavailable) {
+            setMsg({ kind: "err", text: "Gespeicherte Einträge enthalten Karten, die nicht mehr vorhanden sind. Prüfe und speichere die Warteschlange erneut." });
+          }
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setMsg({ kind: "err", text: error instanceof Error ? error.message : "Druckwarteschlange konnte nicht geladen werden." });
+        }
+      } finally {
+        if (!cancelled) setSavedQueueLoaded(true);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [cards, isAdmin, loaded, startQueueLoad]);
+
   const r = useMemo(() => calculate(s), [s]);
   const queue = buildPrintQueue(cards, r);
-  const queueSignature = JSON.stringify(queue.rows);
-
-  useEffect(() => {
-    setEditableQueueRows(null);
-  }, [queueSignature]);
-
   const visibleQueueRows = editableQueueRows ?? queue.rows;
   const validQueueRows = visibleQueueRows.filter((item) => item.copies > 0);
   const queueCardCount = validQueueRows.reduce((total, item) => total + item.copies, 0);
+  const queueActionsDisabled = queueSaving || queueLoadPending || cardsLoadFailed || (isAdmin && !savedQueueLoaded);
+
+  function updateQueueRows(rows: PrintQueueRow[]) {
+    setEditableQueueRows(rows);
+    setQueueDirty(true);
+    setMsg(null);
+  }
 
   async function save() {
     const err = await saveSetting("calculator", { ...s, totalPacks: r.packs });
@@ -86,6 +142,7 @@ export default function CalculatorPage() {
   }
 
   function applyPrintQueue() {
+    if (queueActionsDisabled) return;
     if (queue.missingNormalCards || queue.missingSpecialCards) {
       setMsg({
         kind: "err",
@@ -109,6 +166,48 @@ export default function CalculatorPage() {
       router.push("/sheets?queue=1");
     } catch (error) {
       setMsg({ kind: "err", text: error instanceof Error ? error.message : "Druckwarteschlange konnte nicht gespeichert werden." });
+    }
+  }
+
+  function addQueueCard(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const card = cards.find((item) => item.id === newCardId);
+    const copies = Number(newCardCopies);
+    if (!card || !Number.isSafeInteger(copies) || copies < 1) {
+      setMsg({ kind: "err", text: "Wähle eine Karte und gib eine gültige Kopienzahl ein." });
+      return;
+    }
+    if (queueCardCount + copies > MAX_PRINT_CARDS) {
+      setMsg({ kind: "err", text: `Die Druckwarteschlange darf höchstens ${MAX_PRINT_CARDS} Karten enthalten.` });
+      return;
+    }
+    updateQueueRows([...visibleQueueRows, {
+      cardId: card.id,
+      cardName: card.data.name || `Karte ${card.number}`,
+      cardNumber: card.number,
+      cardType: newCardType,
+      copies,
+    }]);
+    setNewCardCopies("1");
+  }
+
+  async function saveQueue() {
+    if (queueSaving || !isAdmin || !savedQueueLoaded || queueCardCount > MAX_PRINT_CARDS) return;
+    setQueueSaving(true);
+    setMsg(null);
+    try {
+      const result = await saveSavedPrintQueue(validQueueRows.map(({ cardId, cardType, copies }) => ({ cardId, cardType, copies })));
+      if (!result.ok) {
+        setMsg({ kind: "err", text: result.error });
+        return;
+      }
+      setEditableQueueRows(validQueueRows);
+      setQueueDirty(false);
+      setMsg({ kind: "ok", text: "Gemeinsame Druckwarteschlange gespeichert." });
+    } catch (error) {
+      setMsg({ kind: "err", text: error instanceof Error ? error.message : "Druckwarteschlange konnte nicht gespeichert werden." });
+    } finally {
+      setQueueSaving(false);
     }
   }
 
@@ -192,10 +291,45 @@ export default function CalculatorPage() {
         <div className="card-panel">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold">Druckwarteschlange</h2>
-            <button type="button" className="btn-primary" onClick={applyPrintQueue} disabled={!queueCardCount}>
-              Bögen für /sheets befüllen
-            </button>
+            <div className="flex flex-wrap gap-2">
+              {isAdmin && (
+                <button type="button" className="btn-secondary" onClick={saveQueue} disabled={queueActionsDisabled || queueCardCount > MAX_PRINT_CARDS}>
+                  {queueSaving ? "Speichere …" : "Warteschlange speichern"}
+                </button>
+              )}
+              <button type="button" className="btn-primary" onClick={applyPrintQueue} disabled={queueActionsDisabled || !queueCardCount}>
+                Bögen für /sheets befüllen
+              </button>
+            </div>
           </div>
+          {isAdmin && queueDirty && (
+            <p className="mb-2 text-sm text-amber-800">Änderungen sind noch nicht gespeichert.</p>
+          )}
+          {isAdmin && (
+            <form className="flex flex-wrap items-end gap-2 border-b border-slate-200 pb-3" onSubmit={addQueueCard}>
+              <div className="min-w-[220px] flex-1">
+                <label htmlFor="queue-card">Karte hinzufügen</label>
+                <select id="queue-card" className="input" value={newCardId} onChange={(event) => setNewCardId(event.target.value)} disabled={queueActionsDisabled}>
+                  <option value="">Karte auswählen …</option>
+                  {cards.map((card) => (
+                    <option key={card.id} value={card.id}>{card.number}. {card.data.name || "Unbenannte Karte"}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="queue-card-type">Druckansicht</label>
+                <select id="queue-card-type" className="input" value={newCardType} onChange={(event) => setNewCardType(event.target.value === "special" ? "special" : "normal")} disabled={queueActionsDisabled}>
+                  <option value="normal">Normal</option>
+                  <option value="special">Special</option>
+                </select>
+              </div>
+              <div className="w-24">
+                <label htmlFor="queue-card-copies">Kopien</label>
+                <input id="queue-card-copies" type="number" min={1} max={MAX_PRINT_CARDS} step={1} className="input" value={newCardCopies} onChange={(event) => setNewCardCopies(event.target.value)} disabled={queueActionsDisabled} />
+              </div>
+              <button type="submit" className="btn-secondary" disabled={queueActionsDisabled || !cards.length}>Hinzufügen</button>
+            </form>
+          )}
           {(queue.missingNormalCards || queue.missingSpecialCards) && (
             <p className="mb-2 text-sm text-amber-800">Lege mindestens eine Karte im Builder an; dieselbe Karte kann in der Druckansicht normal und als Special verwendet werden.</p>
           )}
@@ -216,12 +350,13 @@ export default function CalculatorPage() {
                     <td>
                       {isAdmin ? (
                         <select
-                          aria-label={`Druckansicht für ${item.cardName}`}
+                          aria-label={`Druckansicht für ${item.cardName}, Eintrag ${index + 1}`}
                           className="rounded border border-slate-300 bg-white px-2 py-1"
                           value={item.cardType}
+                          disabled={queueActionsDisabled}
                           onChange={(event) => {
                             const cardType = event.target.value === "special" ? "special" : "normal";
-                            setEditableQueueRows(visibleQueueRows.map((row, rowIndex) =>
+                            updateQueueRows(visibleQueueRows.map((row, rowIndex) =>
                               rowIndex === index ? { ...row, cardType } : row,
                             ));
                           }}
@@ -235,16 +370,17 @@ export default function CalculatorPage() {
                       {isAdmin ? (
                         <input
                           type="number"
-                          aria-label={`Kopien für ${item.cardName} (${item.cardType === "special" ? "Special" : "Normal"})`}
+                          aria-label={`Kopien für ${item.cardName} (${item.cardType === "special" ? "Special" : "Normal"}), Eintrag ${index + 1}`}
                           min={0}
                           max={MAX_PRINT_CARDS}
                           step={1}
                           className="w-20 rounded border border-slate-300 bg-white px-2 py-1 text-right"
                           value={item.copies || ""}
+                          disabled={queueActionsDisabled}
                           onChange={(event) => {
                             const value = event.target.value === "" ? 0 : Number(event.target.value);
                             if (!Number.isInteger(value) || value < 0 || value > MAX_PRINT_CARDS) return;
-                            setEditableQueueRows(visibleQueueRows.map((row, rowIndex) =>
+                            updateQueueRows(visibleQueueRows.map((row, rowIndex) =>
                               rowIndex === index ? { ...row, copies: value } : row,
                             ));
                           }}
@@ -256,7 +392,8 @@ export default function CalculatorPage() {
                         <button
                           type="button"
                           className="text-sm text-red-700 underline"
-                          onClick={() => setEditableQueueRows(visibleQueueRows.filter((_, rowIndex) => rowIndex !== index))}
+                          disabled={queueActionsDisabled}
+                          onClick={() => updateQueueRows(visibleQueueRows.filter((_, rowIndex) => rowIndex !== index))}
                         >
                           Löschen
                         </button>

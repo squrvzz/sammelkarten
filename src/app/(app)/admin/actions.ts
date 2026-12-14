@@ -7,8 +7,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Role } from "@/lib/types";
 
 type Result = { ok: true } | { ok: false; error: string };
+type SavedPrintQueueRow = { cardId: string; cardType: "normal" | "special"; copies: number };
 
 const ROLES: Role[] = ["admin", "editor", "viewer"];
+const MAX_PRINT_CARDS = 9000;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** Every action starts here: the caller must be a logged-in, active admin (checked against RLS). */
 async function requireAdmin() {
@@ -27,6 +30,74 @@ async function guard(fn: () => Promise<void>): Promise<Result> {
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Unbekannter Fehler." };
+  }
+}
+
+function parseSavedPrintQueueRows(value: unknown): SavedPrintQueueRow[] {
+  if (!Array.isArray(value) || value.length > MAX_PRINT_CARDS) {
+    throw new Error("Ungültige Druckwarteschlange.");
+  }
+  let total = 0;
+  const rows = value.map((row): SavedPrintQueueRow => {
+    if (
+      !row
+      || typeof row !== "object"
+      || !("cardId" in row)
+      || !("cardType" in row)
+      || !("copies" in row)
+      || typeof row.cardId !== "string"
+      || !UUID_PATTERN.test(row.cardId)
+      || (row.cardType !== "normal" && row.cardType !== "special")
+      || typeof row.copies !== "number"
+      || !Number.isSafeInteger(row.copies)
+      || row.copies < 0
+      || row.copies > MAX_PRINT_CARDS
+    ) {
+      throw new Error("Ungültiger Eintrag in der Druckwarteschlange.");
+    }
+    total += row.copies;
+    if (total > MAX_PRINT_CARDS) throw new Error(`Die Druckwarteschlange darf höchstens ${MAX_PRINT_CARDS} Karten enthalten.`);
+    return { cardId: row.cardId, cardType: row.cardType, copies: row.copies };
+  });
+  return rows.filter((row) => row.copies > 0);
+}
+
+export async function loadSavedPrintQueue(): Promise<
+  { ok: true; rows: SavedPrintQueueRow[] | null } | { ok: false; error: string }
+> {
+  try {
+    const { supabase } = await requireAdmin();
+    const { data, error } = await supabase
+      .from("shared_print_queue")
+      .select("entries")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return { ok: true, rows: data ? parseSavedPrintQueueRows(data.entries) : null };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Druckwarteschlange konnte nicht geladen werden." };
+  }
+}
+
+export async function saveSavedPrintQueue(input: unknown): Promise<Result> {
+  try {
+    const { supabase, meId } = await requireAdmin();
+    const rows = parseSavedPrintQueueRows(input);
+    const cardIds = [...new Set(rows.map((row) => row.cardId))];
+    if (cardIds.length) {
+      const { data, error } = await supabase.from("cards").select("id").in("id", cardIds);
+      if (error) throw new Error(error.message);
+      if (data.length !== cardIds.length) throw new Error("Mindestens eine Karte wurde nicht gefunden.");
+    }
+
+    const { error } = await supabase
+      .from("shared_print_queue")
+      .upsert({ id: 1, entries: rows, updated_by: meId }, { onConflict: "id" });
+    if (error) throw new Error(error.message);
+    revalidatePath("/calculator");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Druckwarteschlange konnte nicht gespeichert werden." };
   }
 }
 

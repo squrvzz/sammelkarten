@@ -110,6 +110,7 @@ begin
   perform pg_temp.t('anon cannot read profiles', 'err:42501', null, 'anon', 'select * from public.profiles');
   perform pg_temp.t('anon cannot read packs',    'err:42501', null, 'anon', 'select * from public.packs');
   perform pg_temp.t('anon cannot read settings', 'err:42501', null, 'anon', 'select * from public.settings');
+  perform pg_temp.t('anon cannot read shared print queue', 'err:42501', null, 'anon', 'select * from public.shared_print_queue');
   perform pg_temp.t('anon cannot read editor access links', 'err:42501', null, 'anon', 'select * from public.editor_access_links');
   perform pg_temp.t('anon cannot read printer profiles', 'err:42501', null, 'anon', 'select * from public.printer_profiles');
   perform pg_temp.t('anon sees no photos',       'rows:0',    null, 'anon', $$select * from storage.objects where bucket_id = 'card-photos'$$);
@@ -118,6 +119,9 @@ begin
   -- ------------------------------------------------------------ logged in but no profile
   perform pg_temp.t('no profile: no cards',    'rows:0',    n, 'authenticated', 'select * from public.cards');
   perform pg_temp.t('no profile: no settings', 'rows:0',    n, 'authenticated', 'select * from public.settings');
+  perform pg_temp.t('no profile: no shared print queue', 'rows:0', n, 'authenticated', 'select * from public.shared_print_queue');
+  perform pg_temp.t('no profile: cannot save shared print queue', 'err:42501', n, 'authenticated',
+    $$insert into public.shared_print_queue (id, entries) values (1, '[]')$$);
   perform pg_temp.t('no profile: no printer profiles', 'rows:0', n, 'authenticated', 'select * from public.printer_profiles');
   perform pg_temp.t('no profile: no own profile row', 'rows:0', n, 'authenticated', 'select * from public.profiles');
   perform pg_temp.t('no profile: cannot insert card', 'err:42501', n, 'authenticated',
@@ -135,11 +139,17 @@ begin
   perform pg_temp.t('deactivated: cannot delete', 'rows:0', d, 'authenticated', $$delete from public.cards where number = 901$$);
   perform pg_temp.t('deactivated: no photos',     'rows:0', d, 'authenticated', $$select * from storage.objects where bucket_id = 'card-photos'$$);
   perform pg_temp.t('deactivated: no print jobs', 'rows:0', d, 'authenticated', $$select * from public.print_jobs$$);
+  perform pg_temp.t('deactivated: no shared print queue', 'rows:0', d, 'authenticated', $$select * from public.shared_print_queue$$);
+  perform pg_temp.t('deactivated: cannot save shared print queue', 'err:42501', d, 'authenticated',
+    $$insert into public.shared_print_queue (id, entries) values (1, '[]')$$);
 
   -- ------------------------------------------------------------ viewer
   perform pg_temp.t('viewer reads all cards',  'rows:' || (ncards + 3), v, 'authenticated', 'select * from public.cards');
   perform pg_temp.t('viewer reads packs',      'rows:' || (npacks + 2), v, 'authenticated', 'select * from public.packs');
   perform pg_temp.t('viewer reads settings',   'rows:' || nsettings,    v, 'authenticated', 'select * from public.settings');
+  perform pg_temp.t('viewer cannot read shared print queue', 'rows:0', v, 'authenticated', 'select * from public.shared_print_queue');
+  perform pg_temp.t('viewer cannot save shared print queue', 'err:42501', v, 'authenticated',
+    $$insert into public.shared_print_queue (id, entries) values (1, '[]')$$);
   perform pg_temp.t('viewer reads printer profiles', 'rows:0', v, 'authenticated', 'select * from public.printer_profiles');
   perform pg_temp.t('viewer cannot read another user print job', 'rows:0', v, 'authenticated',
     $$select * from public.print_jobs where owner_id = '00000000-0000-0000-0000-0000000000e1'$$);
@@ -170,6 +180,9 @@ begin
   perform pg_temp.t('editor sees only own profile', 'rows:1', e1, 'authenticated', 'select * from public.profiles');
   perform pg_temp.t('editor reads own print job', 'rows:1', e1, 'authenticated',
     format($$select * from public.print_jobs where owner_id = %L$$, e1));
+  perform pg_temp.t('editor cannot read shared print queue', 'rows:0', e1, 'authenticated', 'select * from public.shared_print_queue');
+  perform pg_temp.t('editor cannot save shared print queue', 'err:42501', e1, 'authenticated',
+    $$insert into public.shared_print_queue (id, entries) values (1, '[]')$$);
   perform pg_temp.t('another editor cannot read print job', 'rows:0', e2, 'authenticated',
     format($$select * from public.print_jobs where owner_id = %L$$, e1));
   perform pg_temp.t('editor inserts own print job', 'rows:1', e1, 'authenticated',
@@ -212,6 +225,18 @@ begin
   perform pg_temp.t('deactivated former viewer is locked out at once', 'rows:0', v, 'authenticated', 'select * from public.cards');
   perform pg_temp.t('admin creates a profile', 'rows:1', a, 'authenticated',
     format($$insert into public.profiles (id, email, role) values (%L, 'rls-noprofile@test.invalid', 'viewer')$$, n));
+  perform pg_temp.t('admin saves shared print queue', 'rows:1', a, 'authenticated',
+    $$insert into public.shared_print_queue (id, entries) values (1, '[]')$$);
+  perform pg_temp.t('viewer cannot update shared print queue', 'rows:0', v, 'authenticated',
+    $$update public.shared_print_queue set entries = '[]'$$);
+  perform pg_temp.t('editor cannot update shared print queue', 'rows:0', e1, 'authenticated',
+    $$update public.shared_print_queue set entries = '[]'$$);
+  perform pg_temp.t('deactivated user cannot update shared print queue', 'rows:0', d, 'authenticated',
+    $$update public.shared_print_queue set entries = '[]'$$);
+  perform pg_temp.t('admin reads shared print queue', 'rows:1', a, 'authenticated',
+    $$select * from public.shared_print_queue$$);
+  perform pg_temp.t('admin updates shared print queue', 'rows:1', a, 'authenticated',
+    $$update public.shared_print_queue set entries = '[{"cardId":"00000000-0000-4000-8000-000000000001","cardType":"special","copies":2}]'$$);
   perform pg_temp.t('admin deletes any card', 'rows:1', a, 'authenticated', $$delete from public.cards where number = 902$$);
   perform pg_temp.t('admin deletes any pack', 'rows:1', a, 'authenticated', $$delete from public.packs where name = 'renamed'$$);
   perform pg_temp.t('admin deletes settings', 'rows:1', a, 'authenticated', $$delete from public.settings where key = 'rls-test'$$);

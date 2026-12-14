@@ -40,6 +40,7 @@ Das Schema liegt als Migrationen in `supabase/migrations/`:
 4. `…_printer_profiles.sql`: Druckerprofile und RLS-Policies
 5. `…_print_jobs.sql`: kurzlebige, eigentümergeschützte Druckaufträge für serverlose PDF-Erstellung
 6. `…_storage_delete_privilege.sql`: SQL-Berechtigung zum Löschen von Fotos, weiter durch die Storage-RLS-Policy eingeschränkt
+7. `…_shared_print_queue.sql`: gemeinsame, nur für Admins les- und änderbare Druckwarteschlange
 
 Anwenden mit der Supabase CLI:
 
@@ -103,7 +104,7 @@ Beim Hochladen öffnet sich ein Zuschnitt-Dialog (Ziehen und Zoomen). Das Bild w
 - **Karte:** 630 × 880 px (10 px = 1 mm), der Einzelexport rendert mit Faktor 2.
 - **Druckbogen:** A4-PDFs werden serverseitig mit Playwright bei exakt 210 × 297 mm und ohne Seitenränder erzeugt. Die gemeinsame mm-Geometrie liegt in `src/lib/printLayout.ts`: 3 × 3 Karten à 63 × 88 mm, standardmäßig 3 mm Beschnittabstand, zentriert. Schnittmarken liegen mindestens 5 mm vom Papierrand entfernt. Text bleibt Vektor, lokale Barlow-Schriften werden eingebettet; Kartenfotos müssen mindestens 300 dpi erreichen.
 - **Duplexdruck:** Vorder- und Rückseite stehen abwechselnd im Duplex-PDF; zusätzlich lassen sich getrennte Vorder- und Rückseiten-PDFs für manuelles Wenden laden. Druckerprofile speichern Versatz, Skalierung, Wende-Kante und Beschnittabstand. Eine zweiseitige Kalibrierungsseite enthält neun Kreuze und ein mm-Lineal. Chromium für serverseitige PDFs ist im Deployment-Paket enthalten und wird erst beim ersten Export entpackt; der Build lädt keinen separaten Playwright-Browser herunter. Die interne Druckseite verwendet auf Vercel automatisch `VERCEL_URL`, lokal die eingehende App-Adresse; `PRINT_RENDER_ORIGIN` kann dies überschreiben. Auf Systemen mit bereits installiertem Chrome/Chromium wird dieser bevorzugt; abweichende Pfade lassen sich mit `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` setzen.
-- **Druckwarteschlange:** Auf `/calculator` werden normale und Special-Karten pro Kartendesign gleichmäßig auf die erforderlichen Kopien verteilt. Kartentypen lassen sich im Karteneditor markieren. Die Warteschlange wird in `/sheets` übernommen und in Druckbögen mit bis zu neun Karten je Seite aufgeteilt.
+- **Druckwarteschlange:** Auf `/calculator` werden normale und Special-Karten pro Kartendesign gleichmäßig auf die erforderlichen Kopien verteilt. Admins können Einträge ändern, löschen oder erneut hinzufügen (auch dieselbe Karte als Normal und Special), die gemeinsame Warteschlange speichern und sie in `/sheets` übernehmen. Druckbögen werden mit bis zu neun Karten je Seite aufgeteilt.
 - **Pack:** 70 × 100 mm bei 300 dpi (826 × 1181 px).
 
 ## Tests
