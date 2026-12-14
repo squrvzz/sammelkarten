@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { useCanEdit } from "@/components/ProfileProvider";
+import { useCanEdit, useProfile } from "@/components/ProfileProvider";
 import { loadSetting, saveSetting } from "@/lib/settings";
 import { DEFAULT_CALCULATOR } from "@/lib/card";
-import { buildPrintQueue, calculate, formatEur, formatEur4 } from "@/lib/calc";
+import { buildPrintQueue, calculate, formatEur, formatEur4, type PrintQueueRow } from "@/lib/calc";
 import type { CalculatorSettings, CardRow } from "@/lib/types";
 
 type Key = keyof CalculatorSettings;
+const MAX_PRINT_CARDS = 9000;
 
 const FIELDS: { key: Key; label: string; unit: string; step: number }[] = [
   { key: "students", label: "Schüler:innen", unit: "", step: 1 },
@@ -38,10 +39,12 @@ function Row({ label, value, strong, tone }: { label: string; value: string; str
 
 export default function CalculatorPage() {
   const canEdit = useCanEdit();
+  const isAdmin = useProfile().role === "admin";
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [s, setS] = useState<CalculatorSettings>(DEFAULT_CALCULATOR);
   const [cards, setCards] = useState<CardRow[]>([]);
+  const [editableQueueRows, setEditableQueueRows] = useState<PrintQueueRow[] | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
@@ -66,6 +69,16 @@ export default function CalculatorPage() {
   }, [supabase]);
 
   const r = useMemo(() => calculate(s), [s]);
+  const queue = buildPrintQueue(cards, r);
+  const queueSignature = JSON.stringify(queue.rows);
+
+  useEffect(() => {
+    setEditableQueueRows(null);
+  }, [queueSignature]);
+
+  const visibleQueueRows = editableQueueRows ?? queue.rows;
+  const validQueueRows = visibleQueueRows.filter((item) => item.copies > 0);
+  const queueCardCount = validQueueRows.reduce((total, item) => total + item.copies, 0);
 
   async function save() {
     const err = await saveSetting("calculator", { ...s, totalPacks: r.packs });
@@ -73,7 +86,6 @@ export default function CalculatorPage() {
   }
 
   function applyPrintQueue() {
-    const queue = buildPrintQueue(cards, r);
     if (queue.missingNormalCards || queue.missingSpecialCards) {
       setMsg({
         kind: "err",
@@ -81,12 +93,19 @@ export default function CalculatorPage() {
       });
       return;
     }
-    if (!queue.cardIds.length) {
+    if (!queueCardCount) {
       setMsg({ kind: "err", text: "Die Druckwarteschlange enthält keine Karten." });
       return;
     }
+    if (queueCardCount > MAX_PRINT_CARDS) {
+      setMsg({ kind: "err", text: `Die Druckwarteschlange darf höchstens ${MAX_PRINT_CARDS} Karten enthalten.` });
+      return;
+    }
     try {
-      localStorage.setItem("lk-print-queue", JSON.stringify(queue.entries));
+      const entries = validQueueRows.flatMap((item) =>
+        Array.from({ length: item.copies }, () => ({ cardId: item.cardId, cardType: item.cardType })),
+      );
+      localStorage.setItem("lk-print-queue", JSON.stringify(entries));
       router.push("/sheets?queue=1");
     } catch (error) {
       setMsg({ kind: "err", text: error instanceof Error ? error.message : "Druckwarteschlange konnte nicht gespeichert werden." });
@@ -95,7 +114,6 @@ export default function CalculatorPage() {
 
   if (!loaded) return <p className="p-4 text-slate-600">Lade …</p>;
 
-  const queue = buildPrintQueue(cards, r);
   const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
   const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 1 });
 
@@ -174,7 +192,7 @@ export default function CalculatorPage() {
         <div className="card-panel">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold">Druckwarteschlange</h2>
-            <button type="button" className="btn-primary" onClick={applyPrintQueue} disabled={!queue.rows.length}>
+            <button type="button" className="btn-primary" onClick={applyPrintQueue} disabled={!queueCardCount}>
               Bögen für /sheets befüllen
             </button>
           </div>
@@ -183,22 +201,82 @@ export default function CalculatorPage() {
           )}
           <div className="max-h-72 overflow-auto">
             <table className="w-full text-left text-sm">
-              <thead><tr className="border-b"><th className="py-1">Lehrerkarte</th><th>Druckansicht</th><th className="text-right">Kopien</th></tr></thead>
+              <thead>
+                <tr className="border-b">
+                  <th className="py-1">Lehrerkarte</th>
+                  <th>Druckansicht</th>
+                  <th className="text-right">Kopien</th>
+                  {isAdmin && <th className="pl-2">Aktionen</th>}
+                </tr>
+              </thead>
               <tbody>
-                {queue.rows.map((item) => (
-                  <tr key={item.cardId} className="border-b border-slate-100">
+                {visibleQueueRows.map((item, index) => (
+                  <tr key={`${item.cardId}-${item.cardType}-${index}`} className="border-b border-slate-100">
                     <td className="py-1">{item.cardNumber}. {item.cardName}</td>
-                    <td>{item.cardType === "special" ? "Special" : "Normal"}</td>
-                    <td className="text-right">{item.copies}</td>
+                    <td>
+                      {isAdmin ? (
+                        <select
+                          aria-label={`Druckansicht für ${item.cardName}`}
+                          className="rounded border border-slate-300 bg-white px-2 py-1"
+                          value={item.cardType}
+                          onChange={(event) => {
+                            const cardType = event.target.value === "special" ? "special" : "normal";
+                            setEditableQueueRows(visibleQueueRows.map((row, rowIndex) =>
+                              rowIndex === index ? { ...row, cardType } : row,
+                            ));
+                          }}
+                        >
+                          <option value="normal">Normal</option>
+                          <option value="special">Special</option>
+                        </select>
+                      ) : item.cardType === "special" ? "Special" : "Normal"}
+                    </td>
+                    <td className="text-right">
+                      {isAdmin ? (
+                        <input
+                          type="number"
+                          aria-label={`Kopien für ${item.cardName} (${item.cardType === "special" ? "Special" : "Normal"})`}
+                          min={0}
+                          max={MAX_PRINT_CARDS}
+                          step={1}
+                          className="w-20 rounded border border-slate-300 bg-white px-2 py-1 text-right"
+                          value={item.copies || ""}
+                          onChange={(event) => {
+                            const value = event.target.value === "" ? 0 : Number(event.target.value);
+                            if (!Number.isInteger(value) || value < 0 || value > MAX_PRINT_CARDS) return;
+                            setEditableQueueRows(visibleQueueRows.map((row, rowIndex) =>
+                              rowIndex === index ? { ...row, copies: value } : row,
+                            ));
+                          }}
+                        />
+                      ) : item.copies}
+                    </td>
+                    {isAdmin && (
+                      <td className="pl-2">
+                        <button
+                          type="button"
+                          className="text-sm text-red-700 underline"
+                          onClick={() => setEditableQueueRows(visibleQueueRows.filter((_, rowIndex) => rowIndex !== index))}
+                        >
+                          Löschen
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
-                {queue.rows.length === 0 && <tr><td colSpan={3} className="py-2 text-slate-500">Noch keine passenden Kartendesigns vorhanden.</td></tr>}
+                {visibleQueueRows.length === 0 && (
+                  <tr>
+                    <td colSpan={isAdmin ? 4 : 3} className="py-2 text-slate-500">
+                      {editableQueueRows ? "Alle Zeilen wurden aus der Warteschlange gelöscht." : "Noch keine passenden Kartendesigns vorhanden."}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
           <p className="mt-2 text-xs text-slate-500">
             Pro Lehrerkarte im Durchschnitt: {number.format(r.normalCardsPerTeacher)} normale Karten + {number.format(r.specialsPerTeacher)} Specials.
-            {" "}Gesamt {queue.cardIds.length} Karten auf {r.sheets} Druckbögen (9 Karten pro Bogen). Die Verteilung ist je Druckansicht gleichmäßig; Restkopien gehen an die ersten Karten.
+            {" "}Gesamt {queueCardCount} Karten auf {Math.ceil(queueCardCount / 9)} Druckbögen (9 Karten pro Bogen). Die Verteilung wird zunächst je Druckansicht gleichmäßig berechnet; Admins können Druckansicht und Kopien pro Zeile anpassen.
           </p>
         </div>
       </section>
